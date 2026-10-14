@@ -54,7 +54,7 @@ export const useGetLabourCategoriesDropdown = () => {
                     `/api/v1/labour-category/${organizationId}/dropdown`
                 );
 
-                if (data.ok) return data.data;
+                if (data.ok) return data.data || [];
                 throw new Error(data.message || 'Failed to fetch categories dropdown');
             } catch (error: any) {
                 const errorMessage = error.response?.data?.message || error.message || 'An unexpected error occurred';

@@ -8,7 +8,7 @@ import ProjectMain from './pages/projects/ProjectMain'
 import RegisterOrganization from './pages/organization/RegisterOrganization'
 import { useAuthCheck } from './hooks/useAuthCheck'
 import { ProtectedRoute } from './components/shared/ProtectedRoute'
-import { MANAGEMENT_ONLY } from './constants/constants'
+import { MANAGEMENT_ONLY, PROJECT_ACCESS_ROLES } from './constants/constants'
 import { AppLayout } from './layout/AppLayout'
 import { OrganizationSettings } from './pages/organization/OrganizationSettings'
 import RateConfigurationMaterialMain from './pages/materialRate_pages/materialRateCategory/RateConfigurationMaterialMain'
@@ -21,6 +21,9 @@ import { LabourItemMain } from './pages/labourRate_pages/labourItem_pages/Labour
 import { LabourCategoryBackupMain } from './pages/labourRate_pages/labourCategory_pages/backup/LabourCategoryBackupMain'
 import { BoqMain } from './pages/boq_pages/BoqMain'
 import BoqSingle from './pages/boq_pages/BoqSingle'
+import ProjectClassification from './pages/projectClassification_pages/ProjectClassification'
+import { ProjectLayout } from './layout/ProjectLayout'
+import Evidence from './pages/evidence_pages/Evidence'
 
 const App = () => {
   const { isLoading } = useAuthCheck();
@@ -80,6 +83,15 @@ const App = () => {
             </Route>
 
 
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={PROJECT_ACCESS_ROLES} />}>
+            <Route path="/project-layout/:projectId" element={<ProjectLayout />}>
+              <Route index element={<Navigate to="classification" replace />} />
+              <Route path="classification" element={<ProjectClassification />} />
+              <Route path="evidence" element={<Evidence />} />
+              {/* later: <Route path="layouts" .../>, <Route path="inspection-lots" .../>, <Route path="evidence" .../> */}
+            </Route>
           </Route>
 
 

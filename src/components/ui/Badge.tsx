@@ -2,7 +2,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
-type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'accent';
+export type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'accent';
 type BadgeSize = 'sm' | 'md';
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

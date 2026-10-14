@@ -5,74 +5,74 @@ import { Api } from '../../lib/api';
 import { checkPermission } from '../../utils/utils';
 
 export type IMaterialUnit =
-    | "Bag" | "Kg" | "Ton" | "Cft" | "Cum" | "Sqft" | "Sqm"
-    | "Rft" | "Nos" | "Litre" | "Load" | "Bundle" | "Roll"
-    | "Box";
+  | "Bag" | "Kg" | "Ton" | "Cft" | "Cum" | "Sqft" | "Sqm"
+  | "Rft" | "Nos" | "Litre" | "Load" | "Bundle" | "Roll"
+  | "Box";
 
 export type IMaterialItemStatus = "Active" | "Inactive" | "Discontinued";
 
 export type IRateChangeDirection = "increase" | "decrease" | "no_change";
 
 export interface PopulatedCategory {
-    _id: string;
-    categoryName: string;
-    code?: string;
-    icon?: string;
-    color?: string;
+  _id: string;
+  categoryName: string;
+  code?: string;
+  icon?: string;
+  color?: string;
 }
 
 export interface MaterialItem {
-    _id: string;
-    organizationId: string;
-    categoryId: PopulatedCategory | string;
-    productName: string;
-    brand?: string;
-    unit: IMaterialUnit;
-    currentRate: number;
-    previousRate?: number;
-    rateChangePercentage: number;
-    rateChangeDirection: IRateChangeDirection;
-    lastRateUpdatedAt?: string;
-    status: IMaterialItemStatus;
-    source?: string;
-    notes?: string;
-    isActive: boolean;
-    createdBy: string;
-    updatedBy?: string;
-    createdAt: string;
-    updatedAt: string;
+  _id: string;
+  organizationId: string;
+  categoryId: PopulatedCategory | string;
+  productName: string;
+  brand?: string;
+  unit: IMaterialUnit;
+  currentRate: number;
+  previousRate?: number;
+  rateChangePercentage: number;
+  rateChangeDirection: IRateChangeDirection;
+  lastRateUpdatedAt?: string;
+  status: IMaterialItemStatus;
+  source?: string;
+  notes?: string;
+  isActive: boolean;
+  createdBy: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ItemFilters {
-    categoryId?: string;
-    status?: IMaterialItemStatus;
-    search?: string;
-    isActive?: string;
-    // page?: number | string;
-    // limit?: number | string;
-    sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
+  categoryId?: string;
+  status?: IMaterialItemStatus;
+  search?: string;
+  isActive?: string;
+  // page?: number | string;
+  // limit?: number | string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface CreateItemInput {
-    categoryId: string;
-    productName: string;
-    brand?: string;
-    unit: IMaterialUnit;
-    currentRate: number;
-    status?: IMaterialItemStatus;
-    source?: string;
-    notes?: string;
+  categoryId: string;
+  productName: string;
+  brand?: string;
+  unit: IMaterialUnit;
+  currentRate: number;
+  status?: IMaterialItemStatus;
+  source?: string;
+  notes?: string;
 }
 
 export type UpdateItemInput = Partial<CreateItemInput> & { isActive?: boolean };
 
 export interface GetAllItemsResponseData {
-    items: MaterialItem[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
+  items: MaterialItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 
@@ -87,70 +87,70 @@ const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 // --- 1. Get All Material Items Hook ---
 // Route: GET /api/v1/material-items/:organizationId?page=1&limit=10...
 export const useGetAllMaterialItems = (filters?: ItemFilters) => {
-    const { currentRole, organizationId } = useAuthData();
+  const { currentRole, organizationId } = useAuthData();
 
-    //   return useQuery({
-    return useQuery<GetAllItemsResponseData>({
-        queryKey: ['material-items', organizationId, filters],
-        queryFn: async () => {
-            try {
-                checkPermission(currentRole, READ_ROLES);
-                if (!organizationId) throw new Error("Organization ID is missing");
+  //   return useQuery({
+  return useQuery<GetAllItemsResponseData>({
+    queryKey: ['material-items', organizationId, filters],
+    queryFn: async () => {
+      try {
+        checkPermission(currentRole, READ_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
 
-                // Clean up undefined filter values
-                const cleanParams = Object.entries(filters || {}).reduce((acc, [key, val]) => {
-                    if (val !== undefined && val !== '') acc[key] = String(val);
-                    return acc;
-                }, {} as Record<string, string>);
+        // Clean up undefined filter values
+        const cleanParams = Object.entries(filters || {}).reduce((acc, [key, val]) => {
+          if (val !== undefined && val !== '') acc[key] = String(val);
+          return acc;
+        }, {} as Record<string, string>);
 
-                const queryString = new URLSearchParams(cleanParams).toString();
-                const url = `/api/v1/material-items/${organizationId}${queryString ? `?${queryString}` : ''}`;
+        const queryString = new URLSearchParams(cleanParams).toString();
+        const url = `/api/v1/material-items/${organizationId}${queryString ? `?${queryString}` : ''}`;
 
-                const { data } = await Api.get<BaseApiResponse<GetAllItemsResponseData>>(url);
+        const { data } = await Api.get<BaseApiResponse<GetAllItemsResponseData>>(url);
 
-                if (data.ok) {
-                    return data.data;
-                }
-                throw new Error(data.message || 'Failed to fetch material items');
-            } catch (error: any) {
-                const errorMessage =
-                    error.response?.data?.message || error.message || 'An unexpected error occurred';
-                throw new Error(errorMessage, { cause: error });
-            }
-        },
-        enabled: !!currentRole && !!organizationId,
-    });
+        if (data.ok) {
+          return data.data;
+        }
+        throw new Error(data.message || 'Failed to fetch material items');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    enabled: !!currentRole && !!organizationId,
+  });
 };
 
 // --- 2. Get Single Material Item Hook ---
 // Route: GET /api/v1/material-items/:organizationId/:itemId
 export const useGetSingleMaterialItem = (itemId: string | undefined) => {
-    const { currentRole, organizationId } = useAuthData();
+  const { currentRole, organizationId } = useAuthData();
 
-    return useQuery({
-        queryKey: ['material-item', organizationId, itemId],
-        queryFn: async () => {
-            try {
-                checkPermission(currentRole, READ_ROLES);
-                if (!organizationId) throw new Error("Organization ID is missing");
-                if (!itemId) throw new Error("Item ID is missing");
+  return useQuery({
+    queryKey: ['material-item', organizationId, itemId],
+    queryFn: async () => {
+      try {
+        checkPermission(currentRole, READ_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
+        if (!itemId) throw new Error("Item ID is missing");
 
-                const { data } = await Api.get<BaseApiResponse<{ item: MaterialItem }>>(
-                    `/api/v1/material-items/${organizationId}/${itemId}`
-                );
+        const { data } = await Api.get<BaseApiResponse<{ item: MaterialItem }>>(
+          `/api/v1/material-items/${organizationId}/${itemId}`
+        );
 
-                if (data.ok) {
-                    return data.data.item;
-                }
-                throw new Error(data.message || 'Failed to fetch material item details');
-            } catch (error: any) {
-                const errorMessage =
-                    error.response?.data?.message || error.message || 'An unexpected error occurred';
-                throw new Error(errorMessage, { cause: error });
-            }
-        },
-        enabled: !!itemId && !!currentRole && !!organizationId,
-    });
+        if (data.ok) {
+          return data.data;
+        }
+        throw new Error(data.message || 'Failed to fetch material item details');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    enabled: !!itemId && !!currentRole && !!organizationId,
+  });
 };
 
 // --- Material Item Types ---
@@ -164,36 +164,60 @@ export interface MaterialItemDropdown {
 }
 
 
+interface FetchMaterialDropdownParams {
+  organizationId?: string;
+  categoryId?: string;
+  currentRole: UserRole;
+}
+
+/**
+ * Standalone fetch function for Material Items Dropdown
+ * Can be called imperatively, conditionally, or inside handlers
+ */
+export const fetchMaterialItemsDropdown = async ({
+  organizationId,
+  categoryId,
+  currentRole,
+}: FetchMaterialDropdownParams): Promise<MaterialItemDropdown[]> => {
+  try {
+    checkPermission(currentRole, READ_ROLES);
+
+    if (!organizationId) throw new Error("Organization ID is missing");
+    if (!categoryId) throw new Error("Category ID is missing");
+
+    const { data } = await Api.get<BaseApiResponse<MaterialItemDropdown[]>>(
+      `/api/v1/material-items/${organizationId}/${categoryId}/dropdown`
+    );
+
+    if (data.ok) {
+      return data.data;
+    }
+
+    throw new Error(data.message || 'Failed to fetch material items dropdown');
+  } catch (error: any) {
+    const errorMessage =
+      error.response?.data?.message || error.message || 'An unexpected error occurred';
+    throw new Error(errorMessage, { cause: error });
+  }
+};
+
 // ------------------------------------------------------------------
 // 1. Get Material Items Dropdown Hook
 // Route: GET /api/v1/material-item/:organizationId/dropdown
 // ------------------------------------------------------------------
-export const useGetMaterialItemsDropdown = () => {
+export const useGetMaterialItemsDropdown = (categoryId?: string) => {
   const { currentRole, organizationId } = useAuthData();
 
+  if (!organizationId) return null
   return useQuery({
-    queryKey: ['material-items-dropdown', organizationId],
-    queryFn: async () => {
-      try {
-        checkPermission(currentRole, READ_ROLES);
+    queryKey: ['material-items-dropdown', organizationId, categoryId],
 
-        if (!organizationId) throw new Error("Organization ID is missing");
-
-        // Adjust the base route path to match your express setup (e.g. /material-item or /material-items)
-        const { data } = await Api.get<BaseApiResponse<{ items: MaterialItemDropdown[] }>>(
-          `/api/v1/material-item/${organizationId}/dropdown`
-        );
-
-        if (data.ok) {
-          return data.data.items;
-        }
-        throw new Error(data.message || 'Failed to fetch material items dropdown');
-      } catch (error: any) {
-        const errorMessage =
-          error.response?.data?.message || error.message || 'An unexpected error occurred';
-        throw new Error(errorMessage, { cause: error });
-      }
-    },
+    queryFn: () =>
+      fetchMaterialItemsDropdown({
+        organizationId,
+        categoryId,
+        currentRole,
+      }),
     enabled: !!currentRole && !!organizationId,
   });
 };
@@ -204,102 +228,102 @@ export const useGetMaterialItemsDropdown = () => {
 // --- 3. Create Material Item Hook ---
 // Route: POST /api/v1/material-items/:organizationId
 export const useCreateMaterialItem = () => {
-    const { currentRole, organizationId } = useAuthData();
-    const queryClient = useQueryClient();
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (payload: CreateItemInput) => {
-            try {
-                checkPermission(currentRole, WRITE_ROLES);
-                if (!organizationId) throw new Error("Organization ID is missing");
+  return useMutation({
+    mutationFn: async (payload: CreateItemInput) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
 
-                const { data } = await Api.post<BaseApiResponse<{ item: MaterialItem }>>(
-                    `/api/v1/material-items/${organizationId}`,
-                    payload
-                );
+        const { data } = await Api.post<BaseApiResponse<{ item: MaterialItem }>>(
+          `/api/v1/material-items/${organizationId}`,
+          payload
+        );
 
-                if (data.ok) {
-                    return data.data.item;
-                }
-                throw new Error(data.message || 'Material item creation failed');
-            } catch (error: any) {
-                const errorMessage =
-                    error.response?.data?.message || error.message || 'An unexpected error occurred';
-                throw new Error(errorMessage, { cause: error });
-            }
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
-        },
-    });
+        if (data.ok) {
+          return data.data.item;
+        }
+        throw new Error(data.message || 'Material item creation failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
+    },
+  });
 };
 
 // --- 4. Update Material Item Hook ---
 // Route: PATCH /api/v1/material-items/:organizationId/:itemId
 export const useUpdateMaterialItem = () => {
-    const { currentRole, organizationId } = useAuthData();
-    const queryClient = useQueryClient();
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({ itemId, payload }: { itemId: string; payload: UpdateItemInput }) => {
-            try {
-                checkPermission(currentRole, WRITE_ROLES);
-                if (!organizationId) throw new Error("Organization ID is missing");
-                if (!itemId) throw new Error("Item ID is missing");
+  return useMutation({
+    mutationFn: async ({ itemId, payload }: { itemId: string; payload: UpdateItemInput }) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
+        if (!itemId) throw new Error("Item ID is missing");
 
-                const { data } = await Api.patch<BaseApiResponse<{ item: MaterialItem }>>(
-                    `/api/v1/material-items/${organizationId}/${itemId}`,
-                    payload
-                );
+        const { data } = await Api.patch<BaseApiResponse<{ item: MaterialItem }>>(
+          `/api/v1/material-items/${organizationId}/${itemId}`,
+          payload
+        );
 
-                if (data.ok) {
-                    return data.data.item;
-                }
-                throw new Error(data.message || 'Material item update failed');
-            } catch (error: any) {
-                const errorMessage =
-                    error.response?.data?.message || error.message || 'An unexpected error occurred';
-                throw new Error(errorMessage, { cause: error });
-            }
-        },
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
-            queryClient.invalidateQueries({ queryKey: ['material-item', organizationId, variables.itemId] });
-        },
-    });
+        if (data.ok) {
+          return data.data.item;
+        }
+        throw new Error(data.message || 'Material item update failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['material-item', organizationId, variables.itemId] });
+    },
+  });
 };
 
 // --- 5. Delete (Soft Delete) Material Item Hook ---
 // Route: DELETE /api/v1/material-items/:organizationId/:itemId
 export const useDeleteMaterialItem = () => {
-    const { currentRole, organizationId } = useAuthData();
-    const queryClient = useQueryClient();
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (itemId: string) => {
-            try {
-                checkPermission(currentRole, WRITE_ROLES);
-                if (!organizationId) throw new Error("Organization ID is missing");
-                if (!itemId) throw new Error("Item ID is missing");
+  return useMutation({
+    mutationFn: async (itemId: string) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
+        if (!itemId) throw new Error("Item ID is missing");
 
-                const { data } = await Api.delete<BaseApiResponse<{ item: MaterialItem }>>(
-                    `/api/v1/material-items/${organizationId}/${itemId}`
-                );
+        const { data } = await Api.delete<BaseApiResponse<{ item: MaterialItem }>>(
+          `/api/v1/material-items/${organizationId}/${itemId}`
+        );
 
-                if (data.ok) {
-                    return data.data.item;
-                }
-                throw new Error(data.message || 'Material item deletion failed');
-            } catch (error: any) {
-                const errorMessage =
-                    error.response?.data?.message || error.message || 'An unexpected error occurred';
-                throw new Error(errorMessage, { cause: error });
-            }
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
-        },
-    });
+        if (data.ok) {
+          return data.data.item;
+        }
+        throw new Error(data.message || 'Material item deletion failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
+    },
+  });
 };
 
 
@@ -400,7 +424,7 @@ export const useBulkRecoverMaterialItems = () => {
       }
     },
     onSuccess: () => {
-       queryClient.invalidateQueries({ queryKey: ['inactive-material-items', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['inactive-material-items', organizationId] });
       queryClient.invalidateQueries({ queryKey: ['material-items', organizationId] });
     },
   });

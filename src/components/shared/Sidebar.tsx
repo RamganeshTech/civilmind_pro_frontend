@@ -1,4 +1,4 @@
-import { useEffect, useState, type ElementType } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -11,20 +11,21 @@ import {
 } from 'lucide-react';
 import type { RootState } from '../../features/store/store';
 import { setOrganization } from '../../features/slices/authSlice';
+import type { MenuItem } from '../../constants/constants';
 // import { useGetAllOrganizations } from '../../hooks/useOrganizations'; // You'll create this to fetch orgs
 
-export interface SubMenuItem {
-  name: string;
-  path: string;
-  icon?: ElementType;
-}
+// export interface SubMenuItem {
+//   name: string;
+//   path: string;
+//   icon?: ElementType;
+// }
 
-export interface MenuItem {
-  name: string;
-  path: string;
-  icon: ElementType;
-  subMenu?: SubMenuItem[];
-}
+// export interface MenuItem {
+//   name: string;
+//   path: string;
+//   icon: ElementType;
+//   subMenu?: SubMenuItem[];
+// }
 
 interface SidebarProps {
   menuItems: MenuItem[];
@@ -89,7 +90,7 @@ export default function Sidebar({ menuItems, onLogout }: SidebarProps) {
       })
     );
     setIsOrgDropdownOpen(false);
-    navigate('/projects'); // Reset to default view on org change
+    navigate('/layout/projects'); // Reset to default view on org change
   };
 
   const toggleSubMenu = (menuName: string) => {

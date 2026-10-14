@@ -1,212 +1,7 @@
-// import React, { useState, useEffect } from 'react';
-// import { ArrowLeft, Play, Calculator, FileText, ChevronDown, ChevronUp } from 'lucide-react';
-// import { Input } from '../../components/ui/Input';
-// import { Label } from '../../components/ui/Label';
-// import { toast } from '../../components/ui/toast/Toast';
-// import { Button } from '../../components/ui/Button';
-// import { useSaveSectionInputs, type IBOQ } from '../../api_service/boq_api/boqApi';
-
-// // Representative config translated from your HTML. (Add remaining categories as needed)
-// const INPUT_FORMS: Record<string, { label: string; fields: any[] }> = {
-//   brickwork: {
-//     label: 'Brickwork',
-//     fields: [
-//       { id: 'length', label: 'Wall Length (ft)', type: 'number', placeholder: 'e.g. 40', hint: 'Total linear feet' },
-//       { id: 'height', label: 'Wall Height (ft)', type: 'number', placeholder: 'e.g. 10' },
-//       { id: 'thickness', label: 'Wall Thickness', type: 'select', options: [{ v: '0.75', l: '9 inch (main)' }, { v: '0.375', l: '4.5 inch (partition)' }] },
-//       { id: 'mortarRatio', label: 'Mortar Ratio', type: 'select', options: [{ v: '6', l: '1:6 (standard)' }, { v: '4', l: '1:4 (exposed)' }] },
-//       { id: 'waste', label: 'Wastage %', type: 'number', placeholder: '10' },
-//     ],
-//   },
-//   concrete: {
-//     label: 'Concrete Mix',
-//     fields: [
-//       { id: 'length', label: 'Length (ft)', type: 'number', placeholder: 'e.g. 20' },
-//       { id: 'width', label: 'Width (ft)', type: 'number', placeholder: 'e.g. 15' },
-//       { id: 'depth', label: 'Depth (inches)', type: 'number', placeholder: 'e.g. 6' },
-//       { id: 'grade', label: 'Concrete Grade', type: 'select', options: [{ v: 'M20', l: 'M20 (standard)' }, { v: 'M25', l: 'M25' }] },
-//       { id: 'waste', label: 'Wastage %', type: 'number', placeholder: '2' },
-//     ],
-//   },
-//   plastering: {
-//     label: 'Plastering',
-//     fields: [
-//       { id: 'area', label: 'Area to Plaster (sqft)', type: 'number', placeholder: 'e.g. 2400' },
-//       { id: 'thickness', label: 'Thickness (mm)', type: 'select', options: [{ v: '12', l: '12mm (Internal)' }, { v: '15', l: '15mm (External)' }] },
-//       { id: 'ratio', label: 'Mortar Ratio', type: 'select', options: [{ v: '4', l: '1:4' }, { v: '6', l: '1:6' }] },
-//     ],
-//   }
-//   // Add steel, foundation, etc., following the exact same pattern[cite: 1]
-// };
-
-// interface BoqStep2DimensionsProps {
-//   boq: IBOQ;
-//   onBack: () => void;
-//   onNextStep: () => void;
-// }
-
-// export const BoqStep2Dimensions: React.FC<BoqStep2DimensionsProps> = ({ boq, onBack, onNextStep }) => {
-//   // Store form state locally mapped by sectionId
-//   const [formData, setFormData] = useState<Record<string, Record<string, string | number>>>({});
-//   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(boq.sections.map(s => s.sectionId)));
-  
-//   const { mutateAsync: saveInputs, isPending } = useSaveSectionInputs();
-
-//   // Hydrate forms with existing inputs if any
-//   useEffect(() => {
-//     const initialData: Record<string, Record<string, string | number>> = {};
-//     boq.sections.forEach(sec => {
-//       initialData[sec.sectionId] = sec.inputs || {};
-//     });
-//     setFormData(initialData);
-//   }, [boq]);
-
-//   const handleInputChange = (sectionId: string, fieldId: string, value: string | number) => {
-//     setFormData(prev => ({
-//       ...prev,
-//       [sectionId]: {
-//         ...(prev[sectionId] || {}),
-//         [fieldId]: value
-//       }
-//     }));
-//   };
-
-//   const toggleSection = (sectionId: string) => {
-//     const next = new Set(expandedSections);
-//     if (next.has(sectionId)) next.delete(sectionId);
-//     else next.add(sectionId);
-//     setExpandedSections(next);
-//   };
-
-//   const handleRunEngine = async () => {
-//     try {
-//       // Save inputs for every section sequentially (or Promise.all)
-//       await Promise.all(boq.sections.map(sec => 
-//         saveInputs({ 
-//           boqId: boq._id, 
-//           sectionId: sec.sectionId, 
-//           inputs: formData[sec.sectionId] || {} 
-//         })
-//       ));
-//       toast.success('Dimensions saved successfully.');
-//       onNextStep(); // Moves to step 3
-//     } catch (error: any) {
-//       toast.error(error.message || 'Failed to save dimensions.');
-//     }
-//   };
-
-//   return (
-//     <div className="flex flex-col lg:flex-row gap-6 animate-in fade-in duration-300">
-      
-//       {/* Left Column: Input Forms */}
-//       <div className="flex-1 space-y-4">
-//         {boq.sections.map((section) => {
-//           const formConfig = INPUT_FORMS[section.sectionId];
-//           const isExpanded = expandedSections.has(section.sectionId);
-          
-//           if (!formConfig) return null; // Skip if no config matches (fallback)
-
-//           return (
-//             <div key={section.sectionId} className="bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
-//               <div 
-//                 className="flex items-center justify-between p-4 cursor-pointer hover:bg-surface-hover/50 border-b border-transparent transition-colors"
-//                 onClick={() => toggleSection(section.sectionId)}
-//               >
-//                 <div className="flex items-center gap-2">
-//                   <Calculator className="w-4 h-4 text-primary" />
-//                   <h3 className="font-semibold text-heading text-sm">{formConfig.label}</h3>
-//                 </div>
-//                 <div className="flex items-center gap-3">
-//                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-//                     {section.govtCode || section.sectionCode}
-//                   </span>
-//                   {isExpanded ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
-//                 </div>
-//               </div>
-
-//               {isExpanded && (
-//                 <div className="p-4 sm:p-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-5 bg-page/30">
-//                   {formConfig.fields.map((field) => (
-//                     <div key={field.id} className="space-y-1.5">
-//                       <Label htmlFor={`inp-${section.sectionId}-${field.id}`}>{field.label}</Label>
-//                       {field.type === 'select' ? (
-//                         <select
-//                           id={`inp-${section.sectionId}-${field.id}`}
-//                           value={formData[section.sectionId]?.[field.id] || ''}
-//                           onChange={(e) => handleInputChange(section.sectionId, field.id, e.target.value)}
-//                           className="flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1"
-//                         >
-//                           <option value="">Select option...</option>
-//                           {field.options?.map((opt: any) => (
-//                             <option key={opt.v} value={opt.v}>{opt.l}</option>
-//                           ))}
-//                         </select>
-//                       ) : (
-//                         <Input
-//                           id={`inp-${section.sectionId}-${field.id}`}
-//                           type={field.type}
-//                           placeholder={field.placeholder}
-//                           value={formData[section.sectionId]?.[field.id] || ''}
-//                           onChange={(e) => handleInputChange(section.sectionId, field.id, e.target.value)}
-//                         />
-//                       )}
-//                       {field.hint && <p className="text-[11px] text-muted">{field.hint}</p>}
-//                     </div>
-//                   ))}
-//                 </div>
-//               )}
-//             </div>
-//           );
-//         })}
-
-//         <div className="flex items-center justify-between pt-4">
-//           <Button variant="outline" onClick={onBack} disabled={isPending}>
-//             <ArrowLeft className="w-4 h-4 mr-2" /> Back
-//           </Button>
-//           <Button variant="primary" onClick={handleRunEngine} disabled={isPending} className="flex items-center gap-2">
-//             {isPending ? 'Saving...' : 'Run Formula Engine'}
-//             <Play className="w-4 h-4" />
-//           </Button>
-//         </div>
-//       </div>
-
-//       {/* Right Column: Rate Reference */}
-//       <div className="w-full lg:w-80 shrink-0">
-//         <div className="bg-surface border border-border rounded-xl shadow-sm sticky top-24">
-//           <div className="p-4 border-b border-border">
-//             <h3 className="font-semibold text-heading flex items-center gap-2 text-sm">
-//               <FileText className="w-4 h-4 text-primary" /> Rate Reference
-//             </h3>
-//           </div>
-//           <div className="p-4 space-y-3">
-//             {[
-//               ['Cement (OPC 53)', '₹390/bag'],
-//               ['River Sand', '₹35/cft'],
-//               ['Solid Brick', '₹9/nos'],
-//               ['Steel Fe500', '₹60/kg'],
-//               ['AAC Block', '₹50/nos'],
-//             ].map(([mat, rate], i) => (
-//               <div key={i} className="flex justify-between items-center text-sm pb-2 border-b border-border/50 last:border-0 last:pb-0">
-//                 <span className="text-muted">{mat}</span>
-//                 <span className="font-mono font-medium text-heading">{rate}</span>
-//               </div>
-//             ))}
-//             <div className="text-[10px] text-muted mt-4 pt-2 border-t border-border">
-//               Market rates synced from Rate Configuration.
-//             </div>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-
-
 
 // components/boq/BoqStep2Dimensions.tsx
 import React, { useState, useEffect } from 'react';
-import { Ruler, PlayCircle, ArrowRight, ArrowLeft, Loader2, Package, HardHat } from 'lucide-react';
+import { Ruler, PlayCircle, ArrowRight, ArrowLeft, Loader2, Package, HardHat, ChevronDown } from 'lucide-react';
 import {
   useGetBOQById,
   useSaveSectionInputs,
@@ -214,14 +9,38 @@ import {
   useAssignMaterialToLineItem,
   useAssignLabourToLabourItem,
 } from '../../api_service/boq_api/boqApi';
-// import { useGetMaterialItemsDropdown } from '../material_api/materialItemApi';
-// import { useGetLabourItemsDropdown } from '../labour_api/labourItemApi';
-// import { BOQ_INPUT_FORMS } from '../../config/boqInputForms';
+// import { useGetMaterialCategoriesDropdown, useGetMaterialItemsDropdown } from '../material_api/materialItemApi';
+// import { useGetLabourCategoriesDropdown, useGetLabourItemsDropdown } from '../labour_api/labourItemApi';
+import { SearchSelect, type SelectOption } from '../../components/ui/SearchSelect';
+import type { IBOQLabourItem } from '../../api_service/boq_api/boqApi';
+import type { IBOQLineItem } from '../../api_service/boq_api/boqApi';
+
+
 import { toast } from '../../components/ui/toast/Toast';
 import { Button } from '../../components/ui/Button';
+import { useGetMaterialCategoriesDropdown } from '../../api_service/material_api/materialCategoryApi';
 import { useGetMaterialItemsDropdown } from '../../api_service/material_api/materialItemApi';
-import { BOQ_INPUT_FORMS } from './config/boqInputForms';
+import { useGetLabourCategoriesDropdown } from '../../api_service/labour_api/labourCategoryApi';
 import { useGetLabourItemsDropdown } from '../../api_service/labour_api/labourItemsApi';
+import { BOQ_INPUT_FORMS } from './config/boqInputForms';
+
+// // NOTE: assumes categoryId is present on the dropdown API response —
+// // verify your MaterialItem/LabourItem dropdown endpoints actually return it
+// interface MaterialItemDropdownWithCategory {
+//   _id: string;
+//   productName: string;
+//   brand?: string;
+//   unit: string;
+//   currentRate: number;
+//   categoryId: string;
+// }
+// interface LabourItemDropdownWithCategory {
+//   _id: string;
+//   role: string;
+//   skillLevel: string;
+//   rate: number;
+//   categoryId: string;
+// }
 
 interface BoqStep2Props {
   boqId: string;
@@ -231,8 +50,8 @@ interface BoqStep2Props {
 
 export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep, onBack }) => {
   const { data: boq, isLoading } = useGetBOQById(boqId);
-  const { data: materialItems } = useGetMaterialItemsDropdown();
-  const { data: labourItems } = useGetLabourItemsDropdown();
+  const { data: materialCategories } = useGetMaterialCategoriesDropdown();
+  const { data: labourCategories } = useGetLabourCategoriesDropdown();
 
   const { mutateAsync: saveInputs } = useSaveSectionInputs();
   const { mutateAsync: runEngine, isPending: isRunning } = useRunFormulaEngine();
@@ -240,24 +59,18 @@ export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep,
   const { mutateAsync: assignLabour } = useAssignLabourToLabourItem();
 
   const [localInputs, setLocalInputs] = useState<Record<string, Record<string, string | number>>>({});
-  const [engineHasRun, setEngineHasRun] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
+  // tracks which material/labour category is currently selected per row, before an item is picked
 
   useEffect(() => {
     if (!boq) return;
     const seeded: Record<string, Record<string, string | number>> = {};
     boq.sections.forEach((s) => { seeded[s.sectionId] = s.inputs || {}; });
     setLocalInputs(seeded);
-    // if any section already has lineItems (e.g. reloaded mid-wizard), skip straight to results view
-    if (boq.sections.some((s) => s.lineItems.length > 0 || s.labours.length > 0)) {
-      setEngineHasRun(true);
-    }
   }, [boq]);
 
   const handleFieldChange = (sectionId: string, fieldId: string, value: string) => {
-    setLocalInputs((prev) => ({
-      ...prev,
-      [sectionId]: { ...prev[sectionId], [fieldId]: value },
-    }));
+    setLocalInputs((prev) => ({ ...prev, [sectionId]: { ...prev[sectionId], [fieldId]: value } }));
   };
 
   const handleSaveSectionInputs = async (sectionId: string) => {
@@ -269,21 +82,33 @@ export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep,
   };
 
   const handleRunEngine = async () => {
+    const hasExistingAssignments = boq?.sections.some(
+      (s) => s.lineItems.some((li) => li.materialItemId) || s.labours.some((la) => la.labourItemId)
+    );
+    if (hasExistingAssignments) {
+      toast.error('Re-running will clear any materials/labour already assigned. Re-assign after this completes.');
+    }
     try {
-      // save every section's current local inputs first, so the engine reads the latest values
       for (const sectionId of Object.keys(localInputs)) {
         await saveInputs({ boqId, sectionId, inputs: localInputs[sectionId] });
       }
       await runEngine(boqId);
-      setEngineHasRun(true);
-      toast.success('Quantities calculated. Now assign materials and labour below.');
+      toast.success('Quantities calculated. Assign materials and labour below.');
     } catch (error: any) {
       toast.error(error.message || 'Failed to run formula engine');
     }
   };
 
+  const toggleSectionCollapse = (sectionId: string) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  };
+
   const handleAssignMaterial = async (sectionId: string, lineItemId: string, materialItemId: string) => {
-    if (!materialItemId) return;
     try {
       await assignMaterial({ boqId, sectionId, lineItemId, materialItemId });
     } catch (error: any) {
@@ -292,7 +117,6 @@ export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep,
   };
 
   const handleAssignLabour = async (sectionId: string, labourRowId: string, labourItemId: string) => {
-    if (!labourItemId) return;
     try {
       await assignLabour({ boqId, sectionId, labourRowId, labourItemId });
     } catch (error: any) {
@@ -308,38 +132,54 @@ export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep,
     );
   }
 
+  const materialCategoryOptions = (materialCategories || []).map((c: any) => ({ label: c.categoryName, value: c._id }));
+  const labourCategoryOptions = (labourCategories || []).map((c: any) => ({ label: c.categoryName, value: c._id }));
+
   return (
     <div className="flex flex-col gap-6 animate-in fade-in duration-300">
-      {!engineHasRun && (
-        <>
-          {boq.sections.map((section) => {
-            const form = BOQ_INPUT_FORMS[section.sectionId];
-            if (!form) return null;
+      {boq.sections.map((section) => {
+        const form = BOQ_INPUT_FORMS[section.sectionId];
+        const isCollapsed = collapsedSections.has(section.sectionId);
+        const hasQuantities = section.lineItems.length > 0 || section.labours.length > 0;
 
-            return (
-              <div key={section.sectionId} className="bg-surface border border-border rounded-xl overflow-hidden">
-                <div className="flex items-center gap-2.5 p-4 border-b border-border bg-primary/5">
-                  <Ruler className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-semibold text-heading">{section.sectionName}</h3>
-                  <span className="text-xs text-muted font-mono ml-auto">{section.sectionCode}</span>
-                </div>
-                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {form.fields.map((field) => (
-                    <div key={field.id} className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-muted">{field.label}</label>
-                      {field.type === 'select' ? (
-                        <select
-                          className="border border-border rounded-lg px-3 py-2 text-sm bg-surface"
-                          value={String(localInputs[section.sectionId]?.[field.id] ?? '')}
-                          onChange={(e) => handleFieldChange(section.sectionId, field.id, e.target.value)}
-                          onBlur={() => handleSaveSectionInputs(section.sectionId)}
-                        >
-                          <option value="">Select…</option>
-                          {field.options?.map((opt) => (
-                            <option key={opt.v} value={opt.v}>{opt.l}</option>
-                          ))}
-                        </select>
-                      ) : (
+        return (
+          <div key={section.sectionId} className="bg-surface border border-border rounded-xl overflow-hidden">
+            {/* ── DIMENSION INPUTS (always present, collapsible) ── */}
+            <button
+              type="button"
+              onClick={() => toggleSectionCollapse(section.sectionId)}
+              className="w-full flex items-center gap-2.5 p-4 border-b border-border bg-primary/5 text-left"
+            >
+              <Ruler className="w-4 h-4 text-primary shrink-0" />
+              <h3 className="text-sm font-semibold text-heading flex-1">{section.sectionName}</h3>
+              {hasQuantities && (
+                <span className="text-sm font-mono font-semibold text-primary mr-2">
+                  ₹{section.subtotal.toLocaleString('en-IN')}
+                </span>
+              )}
+              <span className="text-xs text-muted font-mono">{section.sectionCode}</span>
+              <ChevronDown className={`w-4 h-4 text-muted transition-transform ${isCollapsed ? '' : 'rotate-180'}`} />
+            </button>
+
+            {!isCollapsed && form && (
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-b border-border">
+                {form.fields.map((field) => (
+                  <div key={field.id} className="flex flex-col gap-1.5">
+                    {field.type === 'select' ? (
+                      <SearchSelect
+                        label={field.label}
+                        placeholder="Select…"
+                        options={field.options?.map((o) => ({ label: o.l, value: o.v })) || []}
+                        value={localInputs[section.sectionId]?.[field.id] ?? null}
+                        onChange={(opt) => {
+                          handleFieldChange(section.sectionId, field.id, String(opt.value));
+                          handleSaveSectionInputs(section.sectionId);
+                        }}
+                        isClearable={false}
+                      />
+                    ) : (
+                      <>
+                        <label className="text-xs font-medium text-muted">{field.label}</label>
                         <input
                           type="number"
                           className="border border-border rounded-lg px-3 py-2 text-sm bg-surface"
@@ -348,108 +188,159 @@ export const BoqStep2Dimensions: React.FC<BoqStep2Props> = ({ boqId, onNextStep,
                           onChange={(e) => handleFieldChange(section.sectionId, field.id, e.target.value)}
                           onBlur={() => handleSaveSectionInputs(section.sectionId)}
                         />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-
-          <div className="flex justify-between">
-            <Button variant="outline" onClick={onBack}>
-              <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-            <Button variant="primary" onClick={handleRunEngine} disabled={isRunning}>
-              {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
-              Run Formula Engine
-            </Button>
-          </div>
-        </>
-      )}
-
-      {engineHasRun && (
-        <>
-          {boq.sections.map((section) => (
-            <div key={section.sectionId} className="bg-surface border border-border rounded-xl overflow-hidden">
-              <div className="flex items-center justify-between p-4 border-b border-border bg-surface">
-                <h3 className="text-sm font-semibold text-heading">{section.sectionName}</h3>
-                <span className="text-sm font-mono font-semibold text-primary">
-                  ₹{section.subtotal.toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              {/* MATERIAL LINE ITEMS */}
-              {section.lineItems.map((item) => (
-                <div key={item._id} className="flex items-center gap-3 px-4 py-3 border-b border-border last:border-b-0">
-                  <Package className="w-4 h-4 text-muted shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-heading truncate">{item.description}</p>
-                    <p className="text-xs text-muted">{item.quantity} {item.unit}</p>
+                        {field.hint && <span className="text-[11px] text-muted">{field.hint}</span>}
+                      </>
+                    )}
                   </div>
-                  <select
-                    className="border border-border rounded-lg px-2 py-1.5 text-xs bg-surface min-w-[200px]"
-                    value={item.materialItemId ?? ''}
-                    onChange={(e) => handleAssignMaterial(section.sectionId, item._id, e.target.value)}
-                  >
-                    <option value="">Select material…</option>
-                    {materialItems?.map((m) => (
-                      <option key={m._id} value={m._id}>
-                        {m.productName}{m.brand ? ` — ${m.brand}` : ''} (₹{m.currentRate}/{m.unit})
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-sm font-mono font-medium text-heading w-24 text-right shrink-0">
-                    {item.amount ? `₹${item.amount.toLocaleString('en-IN')}` : '—'}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
 
-              {/* LABOUR ITEMS */}
-              {section.labours.map((labour) => (
-                <div key={labour._id} className="flex items-center gap-3 px-4 py-3 border-b border-border last:border-b-0 bg-warning/5">
-                  <HardHat className="w-4 h-4 text-muted shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-heading truncate">{labour.description}</p>
-                    <p className="text-xs text-muted">{labour.quantity} {labour.unit} · suggested: {labour.labourType}</p>
-                  </div>
-                  <select
-                    className="border border-border rounded-lg px-2 py-1.5 text-xs bg-surface min-w-[200px]"
-                    value={labour.labourItemId ?? ''}
-                    onChange={(e) => handleAssignLabour(section.sectionId, labour._id, e.target.value)}
-                  >
-                    <option value="">Select labour…</option>
-                    {labourItems?.map((l) => (
-                      <option key={l._id} value={l._id}>
-                        {l.role} ({l.skillLevel}) — ₹{l.rate}/{labour.unit}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-sm font-mono font-medium text-heading w-24 text-right shrink-0">
-                    {labour.amount ? `₹${labour.amount.toLocaleString('en-IN')}` : '—'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
+            {/* ── MATERIAL LINE ITEMS (category → item cascade) ── */}
+            {section.lineItems.map((item) => (
+              <MaterialLineItemRow
+                key={item._id}
+                item={item}
+                materialCategoryOptions={materialCategoryOptions}
+                onAssign={(materialItemId) => handleAssignMaterial(section.sectionId, item._id, materialItemId)}
+              />
+            ))}
 
-          <div className="bg-navy text-white rounded-xl p-5 flex items-center justify-between">
-            <span className="text-sm text-white/60 uppercase tracking-wide">Total BOQ Value (so far)</span>
-            <span className="text-2xl font-mono font-semibold">
-              ₹{boq.totalCost.toLocaleString('en-IN')}
-            </span>
+            {/* ── LABOUR ROWS (category → item cascade) ── */}
+            {section.labours.map((labour) => (
+              <LabourLineItemRow
+                key={labour._id}
+                labour={labour}
+                labourCategoryOptions={labourCategoryOptions}
+                onAssign={(labourItemId) => handleAssignLabour(section.sectionId, labour._id, labourItemId)}
+              />
+            ))}
+
           </div>
+        );
+      })}
 
-          <div className="flex justify-between">
-            <Button variant="outline" onClick={() => setEngineHasRun(false)}>
-              <ArrowLeft className="w-4 h-4" /> Edit Dimensions
-            </Button>
-            <Button variant="primary" onClick={onNextStep}>
-              Next <ArrowRight className="w-4 h-4" />
-            </Button>
-          </div>
-        </>
-      )}
+      <div className="bg-navy text-white rounded-xl p-5 flex items-center justify-between">
+        <span className="text-sm text-white/60 uppercase tracking-wide">Total BOQ Value (so far)</span>
+        <span className="text-2xl font-mono font-semibold">₹{boq.totalCost.toLocaleString('en-IN')}</span>
+      </div>
+
+      <div className="flex justify-between">
+        <Button variant="outline" onClick={onBack}>
+          <ArrowLeft className="w-4 h-4" /> Back
+        </Button>
+        <div className="flex gap-3">
+          <Button variant="outline" onClick={handleRunEngine} disabled={isRunning}>
+            {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
+            Run / Recalculate
+          </Button>
+          <Button variant="primary" onClick={onNextStep}>
+            Next <ArrowRight className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+
+
+interface MaterialLineItemRowProps {
+  item: IBOQLineItem;
+  materialCategoryOptions: SelectOption[];
+  onAssign: (materialItemId: string) => void;
+}
+
+export const MaterialLineItemRow: React.FC<MaterialLineItemRowProps> = ({
+  item,
+  materialCategoryOptions,
+  onAssign,
+}) => {
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const itemsQuery = useGetMaterialItemsDropdown(categoryId || undefined);
+  // const { data: materialItems = [] } = useGetMaterialItemsDropdown(categoryId || undefined);
+  const materialItems = itemsQuery?.data || [];
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-end gap-3 px-4 py-3 border-b border-border last:border-b-0">
+      <Package className="w-4 h-4 text-muted shrink-0 mb-2.5 hidden sm:block" />
+      <div className="flex-1 min-w-0">
+        <p className="text-sm text-heading truncate">{item.description}</p>
+        <p className="text-xs text-muted mb-1.5">{item.quantity} {item.unit}</p>
+      </div>
+      <div className="w-full sm:w-48">
+        <SearchSelect
+          placeholder="Category…"
+          options={materialCategoryOptions}
+          value={categoryId}
+          onChange={(opt) => setCategoryId(String(opt.value))}
+        />
+      </div>
+      <div className="w-full sm:w-56">
+        <SearchSelect
+          placeholder={categoryId ? 'Select product…' : 'Pick a category first'}
+          options={materialItems?.map((m) => ({
+            label: `${m.productName}${m.brand ? ` — ${m.brand}` : ''} (₹${m.currentRate}/${m.unit})`,
+            value: m._id,
+          }))}
+          value={item.materialItemId ?? null}
+          onChange={(opt) => onAssign(String(opt.value))}
+          disabled={!categoryId}
+        />
+      </div>
+      <span className="text-sm font-mono font-medium text-heading w-24 text-right shrink-0">
+        {item.amount ? `₹${item.amount.toLocaleString('en-IN')}` : '—'}
+      </span>
+    </div>
+  );
+};
+
+
+
+
+interface LabourLineItemRowProps {
+  labour: IBOQLabourItem;
+  labourCategoryOptions: SelectOption[];
+  onAssign: (labourItemId: string) => void;
+}
+
+export const LabourLineItemRow: React.FC<LabourLineItemRowProps> = ({
+  labour,
+  labourCategoryOptions,
+  onAssign,
+}) => {
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const itemsQuery = useGetLabourItemsDropdown(categoryId || undefined);
+  const labourItems = itemsQuery?.data || [];
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-end gap-3 px-4 py-3 border-b border-border last:border-b-0 bg-warning/5">
+      <HardHat className="w-4 h-4 text-muted shrink-0 mb-2.5 hidden sm:block" />
+      <div className="flex-1 min-w-0">
+        <p className="text-sm text-heading truncate">{labour.description}</p>
+        <p className="text-xs text-muted mb-1.5">{labour.quantity} {labour.unit} · suggested: {labour.labourType}</p>
+      </div>
+      <div className="w-full sm:w-48">
+        <SearchSelect
+          placeholder="Category…"
+          options={labourCategoryOptions}
+          value={categoryId}
+          onChange={(opt) => setCategoryId(String(opt.value))}
+        />
+      </div>
+      <div className="w-full sm:w-56">
+        <SearchSelect
+          placeholder={categoryId ? 'Select worker role…' : 'Pick a category first'}
+          options={labourItems.map((l) => ({ label: `${l.role} (${l.skillLevel}) — ₹${l.rate}`, value: l._id }))}
+          value={labour.labourItemId ?? null}
+          onChange={(opt) => onAssign(String(opt.value))}
+          disabled={!categoryId}
+        />
+      </div>
+      <span className="text-sm font-mono font-medium text-heading w-24 text-right shrink-0">
+        {labour.amount ? `₹${labour.amount.toLocaleString('en-IN')}` : '—'}
+      </span>
     </div>
   );
 };

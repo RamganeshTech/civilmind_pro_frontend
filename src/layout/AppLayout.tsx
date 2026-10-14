@@ -10,14 +10,6 @@ import Sidebar from '../components/shared/Sidebar';
 import MobileSidebar from '../components/shared/MobileSidebar';
 import { GlobalHeader } from '../components/shared/GlobalHeader';
 
-// import { toast } from '../ui/toast/Toast'; // Adjust path
-// import { logout } from '../../store/authSlice'; // Adjust path
-// import { useLogoutUser } from '../../hooks/useAuth'; // Adjust path pointing to your logout mutation
-// import { useAuthorizedMenu } from '../../hooks/useAuthorizedMenu'; // Adjust path
-
-// import Sidebar from './Sidebar';
-// import MobileSidebar from './MobileSidebar';
-// import { GlobalHeader } from './GlobalHeader';
 
 export const AppLayout = () => {
     const navigate = useNavigate();

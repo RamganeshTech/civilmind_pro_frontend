@@ -80,7 +80,7 @@ export type DeleteCategoryResponse = BaseApiResponse<{
   [key: string]: any;
 }>;
 
-const READ_ROLES: UserRole[]= ['owner', 'admin', 'cto', 'staff'];
+const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 
 // --- 1. Get All Material Categories Hook ---
@@ -98,7 +98,7 @@ export const useGetAllMaterialCategories = (queryParams?: Record<string, any>) =
 
         // Construct query string if you have pagination/filters
         const params = new URLSearchParams({
-          
+
           ...(queryParams || {})
         }).toString();
 
@@ -107,7 +107,7 @@ export const useGetAllMaterialCategories = (queryParams?: Record<string, any>) =
         );
 
         if (data.ok) {
-          return data.data; 
+          return data.data;
         }
         throw new Error(data.message || 'Failed to fetch material categories');
       } catch (error: any) {
@@ -138,7 +138,7 @@ export const useGetMaterialCategoriesDropdown = () => {
         );
 
         if (data.ok) {
-          return data.data;
+          return data.data || [];
         }
         throw new Error(data.message || 'Failed to fetch categories dropdown');
       } catch (error: any) {

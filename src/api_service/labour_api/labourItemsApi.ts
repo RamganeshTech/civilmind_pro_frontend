@@ -85,32 +85,51 @@ export interface LabourItemDropdown {
   refNo?: string;
 }
 
-export const useGetLabourItemsDropdown = () => {
+interface FetchLabourDropdownParams {
+  organizationId?: string;
+  categoryId?: string;
+  currentRole: UserRole;
+}
+
+export const fetchLabourItemsDropdown = async ({
+  organizationId,
+  categoryId,
+  currentRole,
+}: FetchLabourDropdownParams): Promise<LabourItemDropdown[]> => {
+  try {
+    checkPermission(currentRole, READ_ROLES);
+
+    if (!organizationId) throw new Error("Organization ID is missing");
+    if (!categoryId) throw new Error("Category ID is missing");
+
+    const { data } = await Api.get<BaseApiResponse<LabourItemDropdown[]>>(
+      `/api/v1/labour-items/${organizationId}/${categoryId}/dropdown`
+    );
+
+    if (data.ok) {
+      return data.data; // direct array
+    }
+
+    throw new Error(data.message || 'Failed to fetch labour items dropdown');
+  } catch (error: any) {
+    const errorMessage =
+      error.response?.data?.message || error.message || 'An unexpected error occurred';
+    throw new Error(errorMessage, { cause: error });
+  }
+};
+
+export const useGetLabourItemsDropdown = (categoryId?: string) => {
   const { currentRole, organizationId } = useAuthData();
 
+  if (!organizationId) return null
   return useQuery({
-    queryKey: ['labour-items-dropdown', organizationId],
-    queryFn: async () => {
-      try {
-        checkPermission(currentRole, READ_ROLES);
-
-        if (!organizationId) throw new Error("Organization ID is missing");
-
-        // Adjust the base route path to match your express setup (e.g. /labour-item or /labour-items)
-        const { data } = await Api.get<BaseApiResponse<{ items: LabourItemDropdown[] }>>(
-          `/api/v1/labour-item/${organizationId}/dropdown`
-        );
-
-        if (data.ok) {
-          return data.data.items;
-        }
-        throw new Error(data.message || 'Failed to fetch labour items dropdown');
-      } catch (error: any) {
-        const errorMessage =
-          error.response?.data?.message || error.message || 'An unexpected error occurred';
-        throw new Error(errorMessage, { cause: error });
-      }
-    },
+    queryKey: ['labour-items-dropdown', organizationId, categoryId],
+    queryFn: () =>
+      fetchLabourItemsDropdown({
+        organizationId,
+        categoryId,
+        currentRole,
+      }),
     enabled: !!currentRole && !!organizationId,
   });
 };
@@ -124,14 +143,14 @@ export const useCreateLabourItem = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: { 
-      categoryId: string; 
-      role: string; 
-      skillLevel: string; 
-      rate: number; 
-      halfDayRate: number; 
-      otPerHour: number; 
-      [key: string]: any 
+    mutationFn: async (payload: {
+      categoryId: string;
+      role: string;
+      skillLevel: string;
+      rate: number;
+      halfDayRate: number;
+      otPerHour: number;
+      [key: string]: any
     }) => {
       try {
         checkPermission(currentRole, WRITE_ROLES);

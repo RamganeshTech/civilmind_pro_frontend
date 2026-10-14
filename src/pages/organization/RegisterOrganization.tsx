@@ -16,7 +16,7 @@ export default function RegisterOrganization() {
   const [step, setStep] = useState<1 | 2>(1);
   const [formData, setFormData] = useState({
     userName: '',
-    email: '',
+    email: '', 
     phone: '',
     password: '',
     organizationName: '',

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
     Plus, Search, Edit, Trash2, Building2, Loader2, AlertCircle,
     Filter,
-    X
+    X,
+    Eye
 } from 'lucide-react';
 import {
     TableContainer, THead, Th, TBody, Tr, Td
@@ -13,6 +14,7 @@ import { ProjectModal } from './ProjectModel';
 import { Button } from '../../components/ui/Button';
 import { SearchSelect } from '../../components/ui/SearchSelect';
 import useDebounce from '../../hooks/useDebounce';
+import { useNavigate } from 'react-router-dom';
 
 
 const STATUS_OPTIONS = [
@@ -51,6 +53,7 @@ const SORT_BY_OPTIONS = [
 
 const ProjectMain: React.FC = () => {
     // Modal States
+    const navigate = useNavigate()
     const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
     const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
@@ -147,6 +150,8 @@ const ProjectMain: React.FC = () => {
             startDateFrom: '', startDateTo: '', isActive: 'true', sortBy: 'createdAt', sortOrder: 'desc',
         });
     };
+
+    const onNavigate = (projectId:string)=> navigate(`/project-layout/${projectId}`);
 
     // Helper to colorize status badges based on your CSS variables
     const getStatusStyles = (status: string) => {
@@ -368,7 +373,7 @@ const ProjectMain: React.FC = () => {
                                         </Tr>
                                     ) : (
                                         <>
-                                            {allProjects.map((project: any) => (
+                                            {allProjects.map((project) => (
                                                 <Tr key={project._id}>
                                                     <Td><span className="font-medium text-heading">{project.projectCode || '-'}</span></Td>
                                                     <Td>
@@ -387,6 +392,10 @@ const ProjectMain: React.FC = () => {
                                                         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                                             <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(project)}>
                                                                 <Edit size={16} className="text-muted hover:text-primary transition-colors" />
+                                                            </Button>
+
+                                                            <Button variant="ghost" size="icon" onClick={() => onNavigate(project._id)}>
+                                                                <Eye size={16} className="text-muted hover:text-primary transition-colors" />
                                                             </Button>
                                                             <Button
                                                                 variant="ghost"

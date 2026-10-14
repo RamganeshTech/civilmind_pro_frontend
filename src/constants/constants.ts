@@ -3,7 +3,7 @@
 
 
 import { type UserRole } from "../features/slices/authSlice";
-import { Building2, FolderKanban, HardHat, Layers, LayoutDashboard, type LucideProps } from 'lucide-react';
+import { ArrowLeft, Building2, ClipboardList, FolderKanban, HardHat, Layers, LayoutDashboard, type LucideProps } from 'lucide-react';
 import { type ComponentType } from 'react';
 
 
@@ -34,6 +34,7 @@ export const SUPER_ADMIN_ONLY: UserRole[] = ["owner"];
 
 // Top-level management (No Teachers, No Accountants)
 export const MANAGEMENT_ONLY: UserRole[] = ["owner", "admin", "staff", "cto"];
+export const PROJECT_ACCESS_ROLES: UserRole[] = ["owner", "admin", "staff", "cto"];
 
 export const HIGHER_OFFICIALS: UserRole[] = ["owner", "cto"];
 export const ADMIN_CORREPONDENT: UserRole[] = ["owner", "admin"];
@@ -52,7 +53,7 @@ export interface MenuItem {
     name: string;
     path: string;
     // icon: ReactNode
-    icon?: ComponentType<LucideProps>;
+    icon: ComponentType<LucideProps>;
     subMenu?: SubMenuItem[];
 }
 
@@ -89,3 +90,18 @@ export const adminMenu: MenuItem[] = [
     ...baseManagementMenu,
 ]
 
+
+
+
+
+// Project menus depend on projectId, so this is a function rather than a static array.
+export const getOwnerProjectMenu = (projectId: string): MenuItem[] => {
+  const base = `/project-layout/${projectId}`;
+
+  return [
+    { name: 'Back to Projects', path: '/layout/projects', icon: ArrowLeft },
+    { name: 'Classification', path: `${base}/classification`, icon: ClipboardList },
+    { name: 'Classification', path: `${base}/evidence`, icon: ClipboardList },
+    // Add Layouts / Inspection Lots / Evidence here as they get built
+  ];
+};
