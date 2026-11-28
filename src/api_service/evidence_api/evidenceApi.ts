@@ -40,6 +40,7 @@ export interface IEvidence {
   updatedAt: string;
 }
 
+
 export interface ICreateEvidenceInput {
   file: File;
   contextKind: EvidenceContextKind;

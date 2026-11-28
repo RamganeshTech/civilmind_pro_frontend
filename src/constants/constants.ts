@@ -3,7 +3,7 @@
 
 
 import { type UserRole } from "../features/slices/authSlice";
-import { ArrowLeft, Building2, ClipboardList, FolderKanban, HardHat, Layers, LayoutDashboard, type LucideProps } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, ClipboardCheck, ClipboardList, FolderKanban, HardHat, History, Layers, LayoutDashboard, ShieldCheck, Workflow, type LucideProps } from 'lucide-react';
 import { type ComponentType } from 'react';
 
 
@@ -64,7 +64,9 @@ export const baseManagementMenu: MenuItem[] = [
     { name: 'Rate Masters', path: '/layout/rate-configuration', icon: Layers },
     { name: 'Labour Category', path: '/layout/labour-configuration', icon: HardHat },
     { name: 'BOQ', path: '/layout/boq', icon: HardHat },
-
+    { name: 'Building Studio', path: '/layout/construction/designs', icon: Building2 },
+    { name: 'Extensions', path: '/layout/construction/extensions', icon: Layers },
+    { name: 'Rule Watch', path: '/layout/construction/rule-watch', icon: HardHat },
     // { name: 'Class', path: "/dashboard/class", icon: 'fas fa-chalkboard' },
 
 
@@ -96,12 +98,18 @@ export const adminMenu: MenuItem[] = [
 
 // Project menus depend on projectId, so this is a function rather than a static array.
 export const getOwnerProjectMenu = (projectId: string): MenuItem[] => {
-  const base = `/project-layout/${projectId}`;
+    const base = `/project-layout/${projectId}`;
 
-  return [
-    { name: 'Back to Projects', path: '/layout/projects', icon: ArrowLeft },
-    { name: 'Classification', path: `${base}/classification`, icon: ClipboardList },
-    { name: 'Classification', path: `${base}/evidence`, icon: ClipboardList },
-    // Add Layouts / Inspection Lots / Evidence here as they get built
-  ];
+    return [
+        { name: 'Back to Projects', path: '/layout/projects', icon: ArrowLeft },
+        { name: 'Classification', path: `${base}/classification`, icon: ClipboardList },
+        { name: 'Appointment', path: `${base}/project-appointment`, icon: BadgeCheck },
+        { name: 'Evidence', path: `${base}/evidence`, icon: ClipboardList },
+        { name: 'Lifecycle', path: `${base}/lifecycle`, icon: Workflow },
+        { name: 'Legal Sources', path: `${base}/legalsource`, icon: ShieldCheck },
+        { name: 'Statutory Form', path: `${base}/statutory-forms`, icon: ClipboardList },
+        { name: 'Inspection', path: `${base}/inspection`, icon: ClipboardCheck },
+        { name: 'Project Audit', path: `${base}/project-audit`, icon: History },
+        // Add Layouts / Inspection Lots / Evidence here as they get built
+    ];
 };

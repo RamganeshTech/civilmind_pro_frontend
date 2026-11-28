@@ -11,7 +11,7 @@ const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 
 // --- 1. Get All Active Labour Categories ---
-// Route: GET /api/v1/labour-category/:organizationId
+// Route: GET /api/labour-category/v1/:organizationId
 export const useGetAllLabourCategories = (queryParams?: Record<string, any>) => {
     const { currentRole, organizationId } = useAuthData();
 
@@ -23,7 +23,7 @@ export const useGetAllLabourCategories = (queryParams?: Record<string, any>) => 
                 if (!organizationId) throw new Error("Organization ID is missing");
 
                 const params = new URLSearchParams(queryParams || {}).toString();
-                const url = `/api/v1/labour-category/${organizationId}${params ? `?${params}` : ''}`;
+                const url = `/api/labour-category/v1/${organizationId}${params ? `?${params}` : ''}`;
 
                 const { data } = await Api.get<BaseApiResponse<any>>(url);
 
@@ -39,7 +39,7 @@ export const useGetAllLabourCategories = (queryParams?: Record<string, any>) => 
 };
 
 // --- 2. Get Labour Categories Dropdown ---
-// Route: GET /api/v1/labour-category/:organizationId/dropdown
+// Route: GET /api/labour-category/v1/:organizationId/dropdown
 export const useGetLabourCategoriesDropdown = () => {
     const { currentRole, organizationId } = useAuthData();
 
@@ -51,7 +51,7 @@ export const useGetLabourCategoriesDropdown = () => {
                 if (!organizationId) throw new Error("Organization ID is missing");
 
                 const { data } = await Api.get<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/dropdown`
+                    `/api/labour-category/v1/${organizationId}/dropdown`
                 );
 
                 if (data.ok) return data.data || [];
@@ -66,7 +66,7 @@ export const useGetLabourCategoriesDropdown = () => {
 };
 
 // --- 4. Get Single Labour Category ---
-// Route: GET /api/v1/labour-category/:organizationId/:categoryId
+// Route: GET /api/labour-category/v1/:organizationId/:categoryId
 export const useGetSingleLabourCategory = (categoryId: string | undefined) => {
     const { currentRole, organizationId } = useAuthData();
 
@@ -79,7 +79,7 @@ export const useGetSingleLabourCategory = (categoryId: string | undefined) => {
                 if (!categoryId) throw new Error("Category ID is missing");
 
                 const { data } = await Api.get<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/${categoryId}`
+                    `/api/labour-category/v1/${organizationId}/${categoryId}`
                 );
 
                 if (data.ok) return data.data;
@@ -94,7 +94,7 @@ export const useGetSingleLabourCategory = (categoryId: string | undefined) => {
 };
 
 // --- 5. Create Labour Category ---
-// Route: POST /api/v1/labour-category/:organizationId
+// Route: POST /api/labour-category/v1/:organizationId
 export const useCreateLabourCategory = () => {
     const { currentRole, organizationId } = useAuthData();
     const queryClient = useQueryClient();
@@ -106,7 +106,7 @@ export const useCreateLabourCategory = () => {
                 if (!organizationId) throw new Error("Organization ID is missing");
 
                 const { data } = await Api.post<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}`,
+                    `/api/labour-category/v1/${organizationId}`,
                     payload
                 );
 
@@ -126,7 +126,7 @@ export const useCreateLabourCategory = () => {
 };
 
 // --- 6. Update Labour Category ---
-// Route: PATCH /api/v1/labour-category/:organizationId/:categoryId
+// Route: PATCH /api/labour-category/v1/:organizationId/:categoryId
 export const useUpdateLabourCategory = () => {
     const { currentRole, organizationId } = useAuthData();
     const queryClient = useQueryClient();
@@ -139,7 +139,7 @@ export const useUpdateLabourCategory = () => {
                 if (!categoryId) throw new Error("Category ID is missing");
 
                 const { data } = await Api.patch<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/${categoryId}`,
+                    `/api/labour-category/v1/${organizationId}/${categoryId}`,
                     payload
                 );
 
@@ -159,7 +159,7 @@ export const useUpdateLabourCategory = () => {
 };
 
 // --- 7. Delete Labour Category (Soft Delete) ---
-// Route: DELETE /api/v1/labour-category/:organizationId/:categoryId
+// Route: DELETE /api/labour-category/v1/:organizationId/:categoryId
 export const useDeleteLabourCategory = () => {
     const { currentRole, organizationId } = useAuthData();
     const queryClient = useQueryClient();
@@ -172,7 +172,7 @@ export const useDeleteLabourCategory = () => {
                 if (!categoryId) throw new Error("Category ID is missing");
 
                 const { data } = await Api.delete<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/${categoryId}`
+                    `/api/labour-category/v1/${organizationId}/${categoryId}`
                 );
 
                 if (data.ok) return data;
@@ -192,7 +192,7 @@ export const useDeleteLabourCategory = () => {
 };
 
 // --- 8. Recover Labour Category ---
-// Route: PATCH /api/v1/labour-category/:organizationId/:categoryId/recover
+// Route: PATCH /api/labour-category/v1/:organizationId/:categoryId/recover
 export const useRecoverLabourCategory = () => {
     const { currentRole, organizationId } = useAuthData();
     const queryClient = useQueryClient();
@@ -205,7 +205,7 @@ export const useRecoverLabourCategory = () => {
                 if (!categoryId) throw new Error("Category ID is missing");
 
                 const { data } = await Api.patch<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/${categoryId}/recover`,
+                    `/api/labour-category/v1/${organizationId}/${categoryId}/recover`,
                     {}
                 );
 
@@ -225,7 +225,7 @@ export const useRecoverLabourCategory = () => {
 };
 
 // --- 9. Hard Delete Labour Category ---
-// Route: DELETE /api/v1/labour-category/:organizationId/:categoryId/force
+// Route: DELETE /api/labour-category/v1/:organizationId/:categoryId/force
 export const useHardDeleteLabourCategory = () => {
     const { currentRole, organizationId } = useAuthData();
     const queryClient = useQueryClient();
@@ -238,7 +238,7 @@ export const useHardDeleteLabourCategory = () => {
                 if (!categoryId) throw new Error("Category ID is missing");
 
                 const { data } = await Api.delete<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/${categoryId}/force`
+                    `/api/labour-category/v1/${organizationId}/${categoryId}/force`
                 );
 
                 if (data.ok) return data;
@@ -257,7 +257,7 @@ export const useHardDeleteLabourCategory = () => {
 
 
 // --- 3. Get Inactive Labour Categories ---
-// Route: GET /api/v1/labour-category/:organizationId/inactive
+// Route: GET /api/labour-category/v1/:organizationId/inactive
 export const useGetInactiveLabourCategories = () => {
     const { currentRole, organizationId } = useAuthData();
 
@@ -269,7 +269,7 @@ export const useGetInactiveLabourCategories = () => {
                 if (!organizationId) throw new Error("Organization ID is missing");
 
                 const { data } = await Api.get<BaseApiResponse<any>>(
-                    `/api/v1/labour-category/${organizationId}/inactive`
+                    `/api/labour-category/v1/${organizationId}/inactive`
                 );
 
                 if (data.ok) return data.data;

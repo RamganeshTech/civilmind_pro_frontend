@@ -44,7 +44,7 @@ const ALLOWED_ROLES: UserRole[] = AUTH_CHECK_ROLES;
 export const fetchAuthSession = async () => {
   try {
     // Calls the GET /me route you set up in your backend
-    const { data } = await Api.get('/api/v1/auth/isauthenticated');
+    const { data } = await Api.get('/api/auth/v1/isauthenticated');
     return data;
   } catch (error: any) {
     const errorMessage = error.response?.data?.message || error.message || 'Session expired or invalid';
@@ -57,7 +57,7 @@ export const useLoginUser = () => {
   return useMutation({
     mutationFn: async ({ email, password }: LoginParams) => {
       try {
-        const { data } = await Api.post<BaseApiResponse<UserData>>('/api/v1/auth/login', {
+        const { data } = await Api.post<BaseApiResponse<UserData>>('/api/auth/v1/login', {
           email,
           password,
         });
@@ -75,7 +75,7 @@ export const useLoginUser = () => {
   });
 };
 
-// --- 2. Register Hook (Matches POST /api/user/register) ---
+// --- 2. Register Hook (Matches POST /api/auth/v1/register) ---
 export const useRegisterUser = () => {
   const { currentRole } = useAuthData();
 
@@ -84,7 +84,7 @@ export const useRegisterUser = () => {
       try {
         checkPermission(currentRole, ['owner', 'admin', 'cto']);
 
-        const { data } = await Api.post<BaseApiResponse<UserData>>('/api/user/register', userData);
+        const { data } = await Api.post<BaseApiResponse<UserData>>('/api/auth/v1/register', userData);
 
         if (data.ok) {
           return data;
@@ -105,7 +105,7 @@ export const useLogoutUser = () => {
   return useMutation({
     mutationFn: async () => {
       try {
-        const { data } = await Api.post<BaseApiResponse>('/api/user/logout');
+        const { data } = await Api.post<BaseApiResponse>('/api/auth/v1/logout');
         return data;
       } catch (error: any) {
         const errorMessage =
@@ -119,7 +119,7 @@ export const useLogoutUser = () => {
   });
 };
 
-// --- 4. Get Current Auth User Hook (Matches GET /api/user/me) ---
+// --- 4. Get Current Auth User Hook (Matches GET /api/auth/v1/me) ---
 export const useUserIsAuthenticated = () => {
   const { currentRole } = useAuthData();
 
@@ -129,7 +129,7 @@ export const useUserIsAuthenticated = () => {
       try {
         checkPermission(currentRole, ALLOWED_ROLES);
 
-        const { data } = await Api.get<BaseApiResponse<UserData>>('/api/user/me');
+        const { data } = await Api.get<BaseApiResponse<UserData>>('/api/auth/v1/me');
         if (data.ok) return data.data;
 
         throw new Error(data.message || 'Not authenticated');
@@ -153,7 +153,7 @@ export const useUpdateProfileImage = () => {
         formData.append('file', file);
 
         const { data } = await Api.put<BaseApiResponse>(
-          `/api/user/update-profile-img/${userId}`,
+          `/api/auth/v1/update-profile-img/${userId}`,
           formData,
           {
             headers: {
@@ -186,7 +186,7 @@ export const useGetSingleUser = (userId: string | undefined) => {
       try {
         checkPermission(currentRole, ['owner', 'cto', 'admin', 'staff']);
 
-        const { data } = await Api.get<BaseApiResponse<UserData>>(`/api/user/${userId}`);
+        const { data } = await Api.get<BaseApiResponse<UserData>>(`/api/auth/v1/${userId}`);
 
         if (data.ok) {
           return data.data;
@@ -219,7 +219,7 @@ export const useGetAllUsers = ({
         checkPermission(currentRole, ['owner', 'cto', 'admin', 'staff']);
 
         const { data } = await Api.get<BaseApiResponse<UserData[]>>(
-          `/api/user/org/${organizationId}`,
+          `/api/auth/v1/org/${organizationId}`,
           { params: { role } }
         );
 
@@ -237,6 +237,43 @@ export const useGetAllUsers = ({
   });
 };
 
+
+
+// --- 7. Get All Users (Multi-tenant by organizationId) ---
+export const useGetAllUsersDropDown = ({
+  role,
+  organizationId,
+}: {
+  role?: string;
+  organizationId: string;
+}) => {
+  const { currentRole } = useAuthData();
+
+  return useQuery({
+    queryKey: ['all-users-dropdown', organizationId, role],
+    queryFn: async () => {
+      try {
+        checkPermission(currentRole, ['owner', 'cto', 'admin', 'staff']);
+
+        const { data } = await Api.get<BaseApiResponse<UserData[]>>(
+          `/api/auth/v1/drop-down`
+        );
+
+        if (data.ok) {
+          return data.data;
+        }
+        throw new Error(data.message || 'Failed to fetch users');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    enabled: !!organizationId,
+  });
+};
+
+
 // --- 8. Delete User ---
 export const useDeleteUser = () => {
   const { currentRole } = useAuthData();
@@ -246,7 +283,7 @@ export const useDeleteUser = () => {
       try {
         checkPermission(currentRole, ['owner', 'admin']);
 
-        const { data } = await Api.delete<BaseApiResponse>(`/api/user/delete/${userId}`);
+        const { data } = await Api.delete<BaseApiResponse>(`/api/auth/v1/delete/${userId}`);
 
         if (data.ok) {
           return data;
@@ -267,7 +304,7 @@ export const useForgotPassword = () => {
   return useMutation({
     mutationFn: async ({ email }: { email: string }) => {
       try {
-        const { data } = await Api.post<BaseApiResponse>(`/api/user/forgot-password`, { email });
+        const { data } = await Api.post<BaseApiResponse>(`/api/auth/v1/forgot-password`, { email });
         return data;
       } catch (error: any) {
         const errorMessage =
@@ -283,7 +320,7 @@ export const useResetPassword = () => {
     mutationFn: async ({ id, token, newPassword, confirmPassword }: any) => {
       try {
         const { data } = await Api.post<BaseApiResponse>(
-          `/api/user/reset-password/${id}/${token}`,
+          `/api/auth/v1/reset-password/${id}/${token}`,
           { newPassword, confirmPassword }
         );
         return data;

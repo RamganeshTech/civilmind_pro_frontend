@@ -47,7 +47,7 @@ export interface HardDeleteCategoryResponseData {
   [key: string]: any;
 }
 
-// GET /api/v1/material-category?organizationId=xxx
+// GET /api/material-category/v1?organizationId=xxx
 export type GetAllCategoriesResponse = BaseApiResponse<{
   categories: MaterialCategory[];
   total?: number;
@@ -56,25 +56,25 @@ export type GetAllCategoriesResponse = BaseApiResponse<{
   [key: string]: any;
 }>;
 
-// GET /api/v1/material-category/:organizationId/dropdown
+// GET /api/material-category/v1/:organizationId/dropdown
 export type GetCategoriesDropdownResponse = BaseApiResponse<MaterialCategoryDropdownItem[]>;
 
-// GET /api/v1/material-category/:organizationId/:categoryId
+// GET /api/material-category/v1/:organizationId/:categoryId
 export type GetCategoryByIdResponse = BaseApiResponse<{
   category: MaterialCategory;
 }>;
 
-// POST /api/v1/material-category/:organizationId
+// POST /api/material-category/v1/:organizationId
 export type CreateCategoryResponse = BaseApiResponse<{
   category: MaterialCategory;
 }>;
 
-// PATCH /api/v1/material-category/:organizationId/:categoryId
+// PATCH /api/material-category/v1/:organizationId/:categoryId
 export type UpdateCategoryResponse = BaseApiResponse<{
   category: MaterialCategory;
 }>;
 
-// DELETE /api/v1/material-category/:organizationId/:categoryId
+// DELETE /api/material-category/v1/:organizationId/:categoryId
 export type DeleteCategoryResponse = BaseApiResponse<{
   deletedId?: string;
   [key: string]: any;
@@ -84,7 +84,7 @@ const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 
 // --- 1. Get All Material Categories Hook ---
-// Route: GET /api/v1/material-category?organizationId=xxx
+// Route: GET /api/material-category/v1?organizationId=xxx
 export const useGetAllMaterialCategories = (queryParams?: Record<string, any>) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -103,7 +103,7 @@ export const useGetAllMaterialCategories = (queryParams?: Record<string, any>) =
         }).toString();
 
         const { data } = await Api.get<GetAllCategoriesResponse>(
-          `/api/v1/material-category/${organizationId}?${params}`
+          `/api/material-category/v1/${organizationId}?${params}`
         );
 
         if (data.ok) {
@@ -121,7 +121,7 @@ export const useGetAllMaterialCategories = (queryParams?: Record<string, any>) =
 };
 
 // --- 2. Get Material Categories Dropdown Hook ---
-// Route: GET /api/v1/material-category/:organizationId/dropdown
+// Route: GET /api/material-category/v1/:organizationId/dropdown
 export const useGetMaterialCategoriesDropdown = () => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -134,7 +134,7 @@ export const useGetMaterialCategoriesDropdown = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}/dropdown`
+          `/api/material-category/v1/${organizationId}/dropdown`
         );
 
         if (data.ok) {
@@ -152,7 +152,7 @@ export const useGetMaterialCategoriesDropdown = () => {
 };
 
 // --- 3. Get Single Material Category Hook ---
-// Route: GET /api/v1/material-category/:organizationId/:categoryId
+// Route: GET /api/material-category/v1/:organizationId/:categoryId
 export const useGetSingleMaterialCategory = (categoryId: string | undefined) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -166,7 +166,7 @@ export const useGetSingleMaterialCategory = (categoryId: string | undefined) => 
         if (!categoryId) throw new Error("Category ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}/${categoryId}`
+          `/api/material-category/v1/${organizationId}/${categoryId}`
         );
 
         if (data.ok) {
@@ -184,7 +184,7 @@ export const useGetSingleMaterialCategory = (categoryId: string | undefined) => 
 };
 
 // --- 4. Create Material Category Hook ---
-// Route: POST /api/v1/material-category/:organizationId
+// Route: POST /api/material-category/v1/:organizationId
 export const useCreateMaterialCategory = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -197,7 +197,7 @@ export const useCreateMaterialCategory = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.post<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}`,
+          `/api/material-category/v1/${organizationId}`,
           payload
         );
 
@@ -220,7 +220,7 @@ export const useCreateMaterialCategory = () => {
 };
 
 // --- 5. Update Material Category Hook ---
-// Route: PATCH /api/v1/material-category/:organizationId/:categoryId
+// Route: PATCH /api/material-category/v1/:organizationId/:categoryId
 export const useUpdateMaterialCategory = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -234,7 +234,7 @@ export const useUpdateMaterialCategory = () => {
         if (!categoryId) throw new Error("Category ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}/${categoryId}`,
+          `/api/material-category/v1/${organizationId}/${categoryId}`,
           payload
         );
 
@@ -257,7 +257,7 @@ export const useUpdateMaterialCategory = () => {
 };
 
 // --- 6. Delete Material Category Hook ---
-// Route: DELETE /api/v1/material-category/:organizationId/:categoryId
+// Route: DELETE /api/material-category/v1/:organizationId/:categoryId
 export const useDeleteMaterialCategory = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -271,7 +271,7 @@ export const useDeleteMaterialCategory = () => {
         if (!categoryId) throw new Error("Category ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}/${categoryId}`
+          `/api/material-category/v1/${organizationId}/${categoryId}`
         );
 
         if (data.ok) {
@@ -296,7 +296,7 @@ export const useDeleteMaterialCategory = () => {
 //  FOR BACKUP FILES
 
 // --- 7. Get Inactive (Soft-Deleted) Categories Hook ---
-// Route: GET /api/v1/material-category/:organizationId/inactive
+// Route: GET /api/material-category/v1/:organizationId/inactive
 export const useGetInactiveMaterialCategories = () => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -309,7 +309,7 @@ export const useGetInactiveMaterialCategories = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<MaterialCategory[]>>(
-          `/api/v1/material-category/${organizationId}/inactive`
+          `/api/material-category/v1/${organizationId}/inactive`
         );
 
         if (data.ok) {
@@ -327,7 +327,7 @@ export const useGetInactiveMaterialCategories = () => {
 };
 
 // --- 8. Recover Category Hook ---
-// Route: PUT /api/v1/material-category/:organizationId/:categoryId/recover
+// Route: PUT /api/material-category/v1/:organizationId/:categoryId/recover
 export const useRecoverMaterialCategory = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -341,7 +341,7 @@ export const useRecoverMaterialCategory = () => {
         if (!categoryId) throw new Error("Category ID is missing");
 
         const { data } = await Api.put<BaseApiResponse<any>>(
-          `/api/v1/material-category/${organizationId}/${categoryId}/recover`
+          `/api/material-category/v1/${organizationId}/${categoryId}/recover`
         );
 
         if (data.ok) {
@@ -364,7 +364,7 @@ export const useRecoverMaterialCategory = () => {
 };
 
 // --- 9. Hard Delete (Permanent Delete) Category Hook ---
-// Route: DELETE /api/v1/material-category/:organizationId/:categoryId/hard-delete
+// Route: DELETE /api/material-category/v1/:organizationId/:categoryId/hard-delete
 export const useHardDeleteMaterialCategory = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -378,7 +378,7 @@ export const useHardDeleteMaterialCategory = () => {
         if (!categoryId) throw new Error("Category ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<HardDeleteCategoryResponseData>>(
-          `/api/v1/material-category/${organizationId}/${categoryId}/hard-delete`
+          `/api/material-category/v1/${organizationId}/${categoryId}/hard-delete`
         );
 
         if (data.ok) {

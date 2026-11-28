@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
-import { AlertCircle, Loader2, RotateCcw, Save } from 'lucide-react';
+import { AlertCircle, Building2, ClipboardList, FileText, Loader2, RefreshCw, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -22,6 +22,7 @@ import {
   type IProjectClassification,
 } from '../../api_service/projectClassification_api/projectClassificationApi';
 import { useParams } from 'react-router-dom';
+import { PageHeader } from '../../components/ui/PageHeader';
 
 // ============================================================================
 // Constants
@@ -251,7 +252,7 @@ type PendingAction = 'save' | 'reset' | null;
 // ============================================================================
 
 const ProjectClassification = () => {
-    const {projectId} = useParams() as {projectId:string}
+  const { projectId } = useParams() as { projectId: string }
   const { currentRole } = useAuthData();
   const canEdit = !!currentRole && WRITE_ROLES.includes(currentRole);
 
@@ -343,17 +344,17 @@ const ProjectClassification = () => {
     }
     return isCreateMode
       ? {
-          title: 'Create project classification?',
-          description: 'This will record the classification details for this project.',
-          confirmText: 'Create',
-          variant: 'primary' as const,
-        }
+        title: 'Create project classification?',
+        description: 'This will record the classification details for this project.',
+        confirmText: 'Create',
+        variant: 'primary' as const,
+      }
       : {
-          title: 'Save changes?',
-          description: 'The updated values will replace the current classification for this project.',
-          confirmText: 'Save changes',
-          variant: 'primary' as const,
-        };
+        title: 'Save changes?',
+        description: 'The updated values will replace the current classification for this project.',
+        confirmText: 'Save changes',
+        variant: 'primary' as const,
+      };
   }, [pendingAction, isCreateMode]);
 
   // --------------------------------------------------------------------------
@@ -366,14 +367,9 @@ const ProjectClassification = () => {
     return (
       <Notice tone="danger" title="Unable to load project classification">
         <span>{error.message}</span>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="w-fit"
-        >
-          {isFetching && <Loader2 className="mr-2 size-4 animate-spin" />}
+        <Button type="button" variant="outline"
+          leftIcon={<RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />}
+          onClick={() => refetch()} disabled={isFetching} className="w-fit">
           Try again
         </Button>
       </Notice>
@@ -390,15 +386,17 @@ const ProjectClassification = () => {
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold text-heading sm:text-xl">Project Classification</h2>
-          <p className="text-sm text-muted">
-            {isCreateMode
+      <section aria-labelledby="classification-heading" className="flex flex-col gap-3">
+        <PageHeader
+          id="classification-heading"
+          icon={ClipboardList}
+          title="Project Classification"
+          description={
+            isCreateMode
               ? 'No classification has been recorded for this project yet.'
-              : 'Building parameters and regulatory determinations for this project.'}
-          </p>
-        </div>
+              : 'Building parameters and regulatory determinations for this project.'
+          }
+        />
 
         {!canEdit && (
           <Notice tone="info" title="View only">
@@ -406,197 +404,205 @@ const ProjectClassification = () => {
           </Notice>
         )}
 
-        {/* Building details */}
-        <Card>
-          <CardHeader title="Building details" subtitle="Physical characteristics of the structure." />
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <SearchSelect
-              label="Occupancy type"
-              placeholder="Select occupancy type"
-              options={occupancyOptions}
-              value={form.occupancyType || null}
-              onChange={handleSelect('occupancyType')}
-              onClear={() => setField('occupancyType', '')}
-              error={errors.occupancyType}
-              disabled={fieldsDisabled}
-            />
-
-            <Field
-              id="buildingHeight"
-              label="Building height (m)"
-              hint="Used for high-rise determination."
-              error={errors.buildingHeight}
-            >
-              <Input
-                id="buildingHeight"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.buildingHeight}
-                onChange={handleInput('buildingHeight')}
-                disabled={fieldsDisabled}
-                aria-invalid={!!errors.buildingHeight}
-                aria-describedby={errors.buildingHeight ? 'buildingHeight-error' : undefined}
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-1.5">
+          <section aria-labelledby="classification-building">
+            <Card>
+              <CardHeader
+                id="classification-building"
+                icon={<Building2 className="size-4" />}
+                title="Building details"
+                subtitle="Physical characteristics of the structure."
               />
-            </Field>
-
-            <Field id="numberOfStoreys" label="Number of storeys" error={errors.numberOfStoreys}>
-              <Input
-                id="numberOfStoreys"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={form.numberOfStoreys}
-                onChange={handleInput('numberOfStoreys')}
-                disabled={fieldsDisabled}
-                aria-invalid={!!errors.numberOfStoreys}
-                aria-describedby={errors.numberOfStoreys ? 'numberOfStoreys-error' : undefined}
-              />
-            </Field>
-
-            <Field id="dwellingUnits" label="Dwelling units" error={errors.dwellingUnits}>
-              <Input
-                id="dwellingUnits"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={form.dwellingUnits}
-                onChange={handleInput('dwellingUnits')}
-                disabled={fieldsDisabled}
-                aria-invalid={!!errors.dwellingUnits}
-                aria-describedby={errors.dwellingUnits ? 'dwellingUnits-error' : undefined}
-              />
-            </Field>
-
-            <Field id="builtUpArea" label="Built-up area (sq.m)" error={errors.builtUpArea}>
-              <Input
-                id="builtUpArea"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.builtUpArea}
-                onChange={handleInput('builtUpArea')}
-                disabled={fieldsDisabled}
-                aria-invalid={!!errors.builtUpArea}
-                aria-describedby={errors.builtUpArea ? 'builtUpArea-error' : undefined}
-              />
-            </Field>
-          </CardContent>
-        </Card>
-
-        {/* Permit & drawings */}
-        <Card>
-          <CardHeader
-            title="Permit & drawings"
-            subtitle="Approval reference and controlled drawing revision."
-          />
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <Field id="permitNumber" label="Permit number" error={errors.permitNumber}>
-              <Input
-                id="permitNumber"
-                value={form.permitNumber}
-                onChange={handleInput('permitNumber')}
-                disabled={fieldsDisabled}
-                autoComplete="off"
-              />
-            </Field>
-
-            <Field id="permitValidTo" label="Permit valid to" error={errors.permitValidTo}>
-              <Input
-                id="permitValidTo"
-                type="date"
-                value={form.permitValidTo}
-                onChange={handleInput('permitValidTo')}
-                disabled={fieldsDisabled}
-                aria-invalid={!!errors.permitValidTo}
-                aria-describedby={errors.permitValidTo ? 'permitValidTo-error' : undefined}
-              />
-            </Field>
-
-            <div className="sm:col-span-2">
-              <Field
-                id="controlledDrawingRevision"
-                label="Controlled drawing revision"
-                error={errors.controlledDrawingRevision}
-              >
-                <Input
-                  id="controlledDrawingRevision"
-                  value={form.controlledDrawingRevision}
-                  onChange={handleInput('controlledDrawingRevision')}
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <SearchSelect
+                  label="Occupancy type"
+                  placeholder="Select occupancy type"
+                  options={occupancyOptions}
+                  value={form.occupancyType || null}
+                  onChange={handleSelect('occupancyType')}
+                  onClear={() => setField('occupancyType', '')}
+                  error={errors.occupancyType}
                   disabled={fieldsDisabled}
-                  autoComplete="off"
                 />
-              </Field>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Regulatory determination */}
-        <Card>
-          <CardHeader
-            title="Regulatory determination"
-            subtitle="Compliance outcomes. Leave as Pending until confirmed."
-          />
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <SearchSelect
-              label="High-rise"
-              options={HIGH_RISE_OPTIONS}
-              value={form.highRiseDetermination}
-              onChange={handleSelect('highRiseDetermination')}
-              isClearable={false}
-              disabled={fieldsDisabled}
-            />
-            <SearchSelect
-              label="Fire NOC"
-              options={FIRE_NOC_OPTIONS}
-              value={form.fireNocApplicability}
-              onChange={handleSelect('fireNocApplicability')}
-              isClearable={false}
-              disabled={fieldsDisabled}
-            />
-            <div className="sm:col-span-2 lg:col-span-1">
-              <SearchSelect
-                label="Completion route"
-                options={COMPLETION_ROUTE_OPTIONS}
-                value={form.completionRoute}
-                onChange={handleSelect('completionRoute')}
-                isClearable={false}
-                disabled={fieldsDisabled}
+                <Field
+                  id="buildingHeight"
+                  label="Building height (m)"
+                  hint="Used for high-rise determination."
+                  error={errors.buildingHeight}
+                >
+                  <Input
+                    id="buildingHeight"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    value={form.buildingHeight}
+                    onChange={handleInput('buildingHeight')}
+                    disabled={fieldsDisabled}
+                    aria-invalid={!!errors.buildingHeight}
+                    aria-describedby={errors.buildingHeight ? 'buildingHeight-error' : undefined}
+                  />
+                </Field>
+
+                <Field id="numberOfStoreys" label="Number of storeys" error={errors.numberOfStoreys}>
+                  <Input
+                    id="numberOfStoreys"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={form.numberOfStoreys}
+                    onChange={handleInput('numberOfStoreys')}
+                    disabled={fieldsDisabled}
+                    aria-invalid={!!errors.numberOfStoreys}
+                    aria-describedby={errors.numberOfStoreys ? 'numberOfStoreys-error' : undefined}
+                  />
+                </Field>
+
+                <Field id="dwellingUnits" label="Dwelling units" error={errors.dwellingUnits}>
+                  <Input
+                    id="dwellingUnits"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={form.dwellingUnits}
+                    onChange={handleInput('dwellingUnits')}
+                    disabled={fieldsDisabled}
+                    aria-invalid={!!errors.dwellingUnits}
+                    aria-describedby={errors.dwellingUnits ? 'dwellingUnits-error' : undefined}
+                  />
+                </Field>
+
+                <Field id="builtUpArea" label="Built-up area (sq.m)" error={errors.builtUpArea}>
+                  <Input
+                    id="builtUpArea"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    value={form.builtUpArea}
+                    onChange={handleInput('builtUpArea')}
+                    disabled={fieldsDisabled}
+                    aria-invalid={!!errors.builtUpArea}
+                    aria-describedby={errors.builtUpArea ? 'builtUpArea-error' : undefined}
+                  />
+                </Field>
+              </CardContent>
+            </Card>
+          </section>
+
+          <section aria-labelledby="classification-permit">
+            <Card>
+              <CardHeader
+                id="classification-permit"
+                icon={<FileText className="size-4" />}
+                title="Permit & drawings"
+                subtitle="Approval reference and controlled drawing revision."
               />
-            </div>
-          </CardContent>
-        </Card>
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <Field id="permitNumber" label="Permit number" error={errors.permitNumber}>
+                  <Input
+                    id="permitNumber"
+                    value={form.permitNumber}
+                    onChange={handleInput('permitNumber')}
+                    disabled={fieldsDisabled}
+                    autoComplete="off"
+                  />
+                </Field>
 
-        {/* Action bar: sticky on mobile so Save stays reachable */}
-        {canEdit && (
-          <div className="sticky bottom-0 -mx-4 flex flex-col-reverse gap-2 border-t border-border bg-page/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-            {!isCreateMode && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setPendingAction('reset')}
-                disabled={!isDirty || isSaving}
-                className="w-full sm:w-auto"
-              >
-                <RotateCcw className="mr-2 size-4" />
-                Reset
+                <Field id="permitValidTo" label="Permit valid to" error={errors.permitValidTo}>
+                  <Input
+                    id="permitValidTo"
+                    type="date"
+                    value={form.permitValidTo}
+                    onChange={handleInput('permitValidTo')}
+                    disabled={fieldsDisabled}
+                    aria-invalid={!!errors.permitValidTo}
+                    aria-describedby={errors.permitValidTo ? 'permitValidTo-error' : undefined}
+                  />
+                </Field>
+
+                <div className="sm:col-span-2">
+                  <Field
+                    id="controlledDrawingRevision"
+                    label="Controlled drawing revision"
+                    error={errors.controlledDrawingRevision}
+                  >
+                    <Input
+                      id="controlledDrawingRevision"
+                      value={form.controlledDrawingRevision}
+                      onChange={handleInput('controlledDrawingRevision')}
+                      disabled={fieldsDisabled}
+                      autoComplete="off"
+                    />
+                  </Field>
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+
+          <section aria-labelledby="classification-regulatory">
+            <Card>
+              <CardHeader
+                id="classification-regulatory"
+                icon={<ShieldCheck className="size-4" />}
+                title="Regulatory determination"
+                subtitle="Compliance outcomes. Leave as Pending until confirmed."
+              />
+              <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <SearchSelect
+                  label="High-rise"
+                  options={HIGH_RISE_OPTIONS}
+                  value={form.highRiseDetermination}
+                  onChange={handleSelect('highRiseDetermination')}
+                  isClearable={false}
+                  disabled={fieldsDisabled}
+                />
+                <SearchSelect
+                  label="Fire NOC"
+                  options={FIRE_NOC_OPTIONS}
+                  value={form.fireNocApplicability}
+                  onChange={handleSelect('fireNocApplicability')}
+                  isClearable={false}
+                  disabled={fieldsDisabled}
+                />
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <SearchSelect
+                    label="Completion route"
+                    options={COMPLETION_ROUTE_OPTIONS}
+                    value={form.completionRoute}
+                    onChange={handleSelect('completionRoute')}
+                    isClearable={false}
+                    disabled={fieldsDisabled}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+
+          {canEdit && (
+            // <footer className="-mx-4 flex flex-col-reverse gap-2 border-t border-border bg-page/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+            <footer className="flex my-2  flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              {!isCreateMode && (
+                <Button type="button" variant="outline"
+                  leftIcon={<RotateCcw className="size-4" />}
+                  onClick={() => setPendingAction('reset')}
+                  disabled={!isDirty || isSaving} className="w-full sm:w-auto">
+                  Reset
+                </Button>
+              )}
+              <Button type="submit"
+                leftIcon={isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                disabled={isSaving || (!isCreateMode && !isDirty)} className="w-full sm:w-auto">
+                {isCreateMode ? 'Create classification' : 'Save changes'}
               </Button>
-            )}
-            <Button
-              type="submit"
-              disabled={isSaving || (!isCreateMode && !isDirty)}
-              className="w-full sm:w-auto"
-            >
-              <Save className="mr-2 size-4" />
-              {isCreateMode ? 'Create classification' : 'Save changes'}
-            </Button>
-          </div>
-        )}
-      </form>
+            </footer>
+          )}
+        </form>
+      </section>
+
 
       <ConfirmDialog
         open={pendingAction !== null}

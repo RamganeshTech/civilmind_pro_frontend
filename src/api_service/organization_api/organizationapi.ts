@@ -51,7 +51,7 @@ export const useRegisterOrganization = () => {
       try {
         // This is a public route to create an org + owner user
         const { data } = await Api.post<BaseApiResponse<UserData>>(
-          '/api/v1/organization/register',
+          '/api/organization/v1/register',
           orgData
         );
 
@@ -80,7 +80,7 @@ export const useGetAllOrganizations = () => {
         checkPermission(currentRole, ['owner', 'admin', 'cto', 'staff']);
 
         const { data } = await Api.get<BaseApiResponse<OrganizationData[]>>(
-          '/api/v1/organization'
+          '/api/organization/v1'
         );
 
         if (data.ok) {
@@ -108,7 +108,7 @@ export const useGetSingleOrganization = (organizationId: string | undefined) => 
         checkPermission(currentRole, ['owner', 'admin', 'cto', 'staff']);
 
         const { data } = await Api.get<BaseApiResponse<OrganizationData>>(
-          `/api/v1/organization/${organizationId}`
+          `/api/organization/v1/${organizationId}`
         );
 
         if (data.ok) {
@@ -136,7 +136,7 @@ export const useUpdateOrganization = () => {
 
         // Note: Using PATCH as defined in your Express routes
         const { data } = await Api.patch<BaseApiResponse<OrganizationData>>(
-          `/api/v1/organization/${id}`,
+          `/api/organization/v1/${id}`,
           updateData
         );
 
@@ -168,7 +168,7 @@ export const useDeleteOrganization = () => {
         checkPermission(currentRole, ['owner', 'admin']);
 
         const { data } = await Api.delete<BaseApiResponse>(
-          `/api/v1/organization/${organizationId}`
+          `/api/organization/v1/${organizationId}`
         );
 
         if (data.ok) {

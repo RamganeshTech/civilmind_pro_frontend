@@ -24,6 +24,15 @@ import BoqSingle from './pages/boq_pages/BoqSingle'
 import ProjectClassification from './pages/projectClassification_pages/ProjectClassification'
 import { ProjectLayout } from './layout/ProjectLayout'
 import Evidence from './pages/evidence_pages/Evidence'
+import LifeCycle from './pages/lifeCycle_pages/LifeCycle'
+import LifeCycleGate from './pages/lifeCycle_pages/LifeCycleGate'
+import constructionRoutes from './pages/construction/routes/constructionRoutes'
+import LegalsourceAndStandards from './pages/LegalsourceAndStandards/LegalsourceAndStandards'
+import StatutoryForms from './pages/statutoryForm_pages/StatutoryForms'
+import StatutoryFormSingle from './pages/statutoryForm_pages/StatutoryFormSingle'
+import ProjectAppointments from './pages/projectAppointment_pages/ProjectAppointments'
+import InspectionLots from './pages/inspectionLot_pages/InspectionLots'
+import ProjectAudit from './pages/projectAudit_pages/ProjectAudit'
 
 const App = () => {
   const { isLoading } = useAuthCheck();
@@ -83,14 +92,25 @@ const App = () => {
             </Route>
 
 
+            {constructionRoutes.map((route) => (
+              <Route key={route.path} path={route.path} element={route.element} />
+            ))}
+
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={PROJECT_ACCESS_ROLES} />}>
             <Route path="/project-layout/:projectId" element={<ProjectLayout />}>
               <Route index element={<Navigate to="classification" replace />} />
               <Route path="classification" element={<ProjectClassification />} />
+              <Route path="project-appointment" element={<ProjectAppointments />} />
               <Route path="evidence" element={<Evidence />} />
-              {/* later: <Route path="layouts" .../>, <Route path="inspection-lots" .../>, <Route path="evidence" .../> */}
+              <Route path="lifecycle" element={<LifeCycle />} />
+              <Route path="lifecycle/:gateId" element={<LifeCycleGate />} />
+              <Route path="legalsource" element={<LegalsourceAndStandards />} />
+              <Route path="inspection" element={<InspectionLots />} />
+              <Route path="statutory-forms" element={<StatutoryForms />} />
+              <Route path="statutory-forms/:formId" element={<StatutoryFormSingle />} />
+              <Route path="project-audit" element={<ProjectAudit />} />
             </Route>
           </Route>
 

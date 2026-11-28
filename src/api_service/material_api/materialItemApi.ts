@@ -85,7 +85,7 @@ const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 
 // --- 1. Get All Material Items Hook ---
-// Route: GET /api/v1/material-items/:organizationId?page=1&limit=10...
+// Route: GET /api/material-items/v1/:organizationId?page=1&limit=10...
 export const useGetAllMaterialItems = (filters?: ItemFilters) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -104,7 +104,7 @@ export const useGetAllMaterialItems = (filters?: ItemFilters) => {
         }, {} as Record<string, string>);
 
         const queryString = new URLSearchParams(cleanParams).toString();
-        const url = `/api/v1/material-items/${organizationId}${queryString ? `?${queryString}` : ''}`;
+        const url = `/api/material-items/v1/${organizationId}${queryString ? `?${queryString}` : ''}`;
 
         const { data } = await Api.get<BaseApiResponse<GetAllItemsResponseData>>(url);
 
@@ -123,7 +123,7 @@ export const useGetAllMaterialItems = (filters?: ItemFilters) => {
 };
 
 // --- 2. Get Single Material Item Hook ---
-// Route: GET /api/v1/material-items/:organizationId/:itemId
+// Route: GET /api/material-items/v1/:organizationId/:itemId
 export const useGetSingleMaterialItem = (itemId: string | undefined) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -136,7 +136,7 @@ export const useGetSingleMaterialItem = (itemId: string | undefined) => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<{ item: MaterialItem }>>(
-          `/api/v1/material-items/${organizationId}/${itemId}`
+          `/api/material-items/v1/${organizationId}/${itemId}`
         );
 
         if (data.ok) {
@@ -186,7 +186,7 @@ export const fetchMaterialItemsDropdown = async ({
     if (!categoryId) throw new Error("Category ID is missing");
 
     const { data } = await Api.get<BaseApiResponse<MaterialItemDropdown[]>>(
-      `/api/v1/material-items/${organizationId}/${categoryId}/dropdown`
+      `/api/material-items/v1/${organizationId}/${categoryId}/dropdown`
     );
 
     if (data.ok) {
@@ -203,7 +203,7 @@ export const fetchMaterialItemsDropdown = async ({
 
 // ------------------------------------------------------------------
 // 1. Get Material Items Dropdown Hook
-// Route: GET /api/v1/material-item/:organizationId/dropdown
+// Route: GET /api/material-item/v1/:organizationId/dropdown
 // ------------------------------------------------------------------
 export const useGetMaterialItemsDropdown = (categoryId?: string) => {
   const { currentRole, organizationId } = useAuthData();
@@ -226,7 +226,7 @@ export const useGetMaterialItemsDropdown = (categoryId?: string) => {
 
 
 // --- 3. Create Material Item Hook ---
-// Route: POST /api/v1/material-items/:organizationId
+// Route: POST /api/material-items/v1/:organizationId
 export const useCreateMaterialItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -238,7 +238,7 @@ export const useCreateMaterialItem = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.post<BaseApiResponse<{ item: MaterialItem }>>(
-          `/api/v1/material-items/${organizationId}`,
+          `/api/material-items/v1/${organizationId}`,
           payload
         );
 
@@ -259,7 +259,7 @@ export const useCreateMaterialItem = () => {
 };
 
 // --- 4. Update Material Item Hook ---
-// Route: PATCH /api/v1/material-items/:organizationId/:itemId
+// Route: PATCH /api/material-items/v1/:organizationId/:itemId
 export const useUpdateMaterialItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -272,7 +272,7 @@ export const useUpdateMaterialItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<{ item: MaterialItem }>>(
-          `/api/v1/material-items/${organizationId}/${itemId}`,
+          `/api/material-items/v1/${organizationId}/${itemId}`,
           payload
         );
 
@@ -294,7 +294,7 @@ export const useUpdateMaterialItem = () => {
 };
 
 // --- 5. Delete (Soft Delete) Material Item Hook ---
-// Route: DELETE /api/v1/material-items/:organizationId/:itemId
+// Route: DELETE /api/material-items/v1/:organizationId/:itemId
 export const useDeleteMaterialItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -307,7 +307,7 @@ export const useDeleteMaterialItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<{ item: MaterialItem }>>(
-          `/api/v1/material-items/${organizationId}/${itemId}`
+          `/api/material-items/v1/${organizationId}/${itemId}`
         );
 
         if (data.ok) {
@@ -332,7 +332,7 @@ export const useDeleteMaterialItem = () => {
 //  FOR THE BACKUPS 
 
 // --- 6. Get Inactive (Soft-Deleted) Items Hook ---
-// Route: GET /api/v1/material-items/:organizationId/inactive
+// Route: GET /api/material-items/v1/:organizationId/inactive
 export const useGetInactiveMaterialItems = (categoryId?: string) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -345,7 +345,7 @@ export const useGetInactiveMaterialItems = (categoryId?: string) => {
 
         const queryParams = categoryId ? `?categoryId=${categoryId}` : '';
         const { data } = await Api.get<BaseApiResponse<{ items: MaterialItem[] } | MaterialItem[]>>(
-          `/api/v1/material-items/${organizationId}/inactive${queryParams}`
+          `/api/material-items/v1/${organizationId}/inactive${queryParams}`
         );
 
         if (data.ok) {
@@ -364,7 +364,7 @@ export const useGetInactiveMaterialItems = (categoryId?: string) => {
 };
 
 // --- 7. Recover Material Item Hook ---
-// Route: PUT /api/v1/material-items/:organizationId/:itemId/recover
+// Route: PUT /api/material-items/v1/:organizationId/:itemId/recover
 export const useRecoverMaterialItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -377,7 +377,7 @@ export const useRecoverMaterialItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.put<BaseApiResponse<{ item: MaterialItem }>>(
-          `/api/v1/material-items/${organizationId}/${itemId}/recover`
+          `/api/material-items/v1/${organizationId}/${itemId}/recover`
         );
 
         if (data.ok) {
@@ -400,7 +400,7 @@ export const useRecoverMaterialItem = () => {
 
 
 // --- 9. Bulk Recover Labour Items ---
-// Route: PATCH /api/v1/labour-items/:organizationId/recover
+// Route: PATCH /api/labour-items/v1/:organizationId/recover
 export const useBulkRecoverMaterialItems = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -412,7 +412,7 @@ export const useBulkRecoverMaterialItems = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<any>>(
-          `/api/v1/material-items/${organizationId}/recover`,
+          `/api/material-items/v1/${organizationId}/recover`,
           payload
         );
 
@@ -431,7 +431,7 @@ export const useBulkRecoverMaterialItems = () => {
 };
 
 // --- 8. Hard Delete (Permanent Delete) Material Item Hook ---
-// Route: DELETE /api/v1/material-items/:organizationId/:itemId/hard-delete
+// Route: DELETE /api/material-items/v1/:organizationId/:itemId/hard-delete
 export const useHardDeleteMaterialItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -444,7 +444,7 @@ export const useHardDeleteMaterialItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<any>>(
-          `/api/v1/material-items/${organizationId}/${itemId}/hard-delete`
+          `/api/material-items/v1/${organizationId}/${itemId}/hard-delete`
         );
 
         if (data.ok) {

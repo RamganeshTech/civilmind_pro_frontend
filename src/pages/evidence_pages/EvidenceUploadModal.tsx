@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { Loader2, Trash2, Upload, UploadCloud } from 'lucide-react';
+import { FolderOpen, Loader2, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -121,21 +121,13 @@ export const EvidenceUploadModal = ({ open, projectId, onClose }: EvidenceUpload
       subtitle="Files are fingerprinted (SHA-256) on upload for tamper detection."
       footer={
         <>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={isUploading}
-            className="w-full sm:w-auto"
-          >
+          <Button type="button" variant="outline" leftIcon={<X className="size-4" />}
+            onClick={onClose} disabled={isUploading} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button type="button" onClick={handleSubmit} disabled={isUploading} className="w-full sm:w-auto">
-            {isUploading ? (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            ) : (
-              <Upload className="mr-2 size-4" />
-            )}
+          <Button type="button"
+            leftIcon={isUploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+            onClick={handleSubmit} disabled={isUploading} className="w-full sm:w-auto">
             {isUploading ? 'Uploading…' : 'Upload'}
           </Button>
         </>
@@ -194,7 +186,11 @@ export const EvidenceUploadModal = ({ open, projectId, onClose }: EvidenceUpload
                   Images, PDFs or videos · up to {MAX_FILE_SIZE_MB} MB
                 </p>
               </div>
-              <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+              {/* <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+                Browse files
+              </Button> */}
+              <Button type="button" variant="outline" leftIcon={<FolderOpen className="size-4" />}
+                onClick={() => inputRef.current?.click()}>
                 Browse files
               </Button>
             </div>

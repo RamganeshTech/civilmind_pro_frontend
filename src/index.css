@@ -3,13 +3,14 @@
 :root {
   /* Backgrounds */
   /* --color-page: #F4F6F8; */
-  --color-page: #FFFEFC;
-  /* --color-page: #FFFFFF; */
-  /* --color-surface: #FBFBFC; */
-  --color-surface: #FFFFFC;
+  /* --color-page: #FFFEFC; */
+  --color-page: #f6f6f6c3;   /* old one  */
+  --color-surface: #FFFFFF;
   /* --color-surface-raised: #FBFBFC; */
   --color-surface-hover: #F1F3F5;
   --color-primary-text: #FFFFFF;
+
+  
 
   /* Text */
   --color-heading: #1C2128;

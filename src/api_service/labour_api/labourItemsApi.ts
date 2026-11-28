@@ -11,7 +11,7 @@ const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
 
 // --- 1. Get All Active Labour Items ---
-// Route: GET /api/v1/labour-items/:organizationId?categoryId=...&search=...
+// Route: GET /api/labour-items/v1/:organizationId?categoryId=...&search=...
 export const useGetAllLabourItems = (filters?: Record<string, any>) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -29,7 +29,7 @@ export const useGetAllLabourItems = (filters?: Record<string, any>) => {
         }, {} as Record<string, string>);
 
         const queryString = new URLSearchParams(cleanParams).toString();
-        const url = `/api/v1/labour-items/${organizationId}${queryString ? `?${queryString}` : ''}`;
+        const url = `/api/labour-items/v1/${organizationId}${queryString ? `?${queryString}` : ''}`;
 
         const { data } = await Api.get<BaseApiResponse<any>>(url);
 
@@ -45,7 +45,7 @@ export const useGetAllLabourItems = (filters?: Record<string, any>) => {
 };
 
 // --- 3. Get Single Labour Item ---
-// Route: GET /api/v1/labour-items/:organizationId/:itemId
+// Route: GET /api/labour-items/v1/:organizationId/:itemId
 export const useGetSingleLabourItem = (itemId: string | undefined) => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -58,7 +58,7 @@ export const useGetSingleLabourItem = (itemId: string | undefined) => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/${itemId}`
+          `/api/labour-items/v1/${organizationId}/${itemId}`
         );
 
         if (data.ok) return data.data;
@@ -103,7 +103,7 @@ export const fetchLabourItemsDropdown = async ({
     if (!categoryId) throw new Error("Category ID is missing");
 
     const { data } = await Api.get<BaseApiResponse<LabourItemDropdown[]>>(
-      `/api/v1/labour-items/${organizationId}/${categoryId}/dropdown`
+      `/api/labour-items/v1/${organizationId}/${categoryId}/dropdown`
     );
 
     if (data.ok) {
@@ -137,7 +137,7 @@ export const useGetLabourItemsDropdown = (categoryId?: string) => {
 
 
 // --- 4. Create Labour Item ---
-// Route: POST /api/v1/labour-items/:organizationId
+// Route: POST /api/labour-items/v1/:organizationId
 export const useCreateLabourItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -157,7 +157,7 @@ export const useCreateLabourItem = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.post<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}`,
+          `/api/labour-items/v1/${organizationId}`,
           payload
         );
 
@@ -175,7 +175,7 @@ export const useCreateLabourItem = () => {
 };
 
 // --- 5. Update Labour Item ---
-// Route: PATCH /api/v1/labour-items/:organizationId/:itemId
+// Route: PATCH /api/labour-items/v1/:organizationId/:itemId
 export const useUpdateLabourItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -188,7 +188,7 @@ export const useUpdateLabourItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/${itemId}`,
+          `/api/labour-items/v1/${organizationId}/${itemId}`,
           payload
         );
 
@@ -208,7 +208,7 @@ export const useUpdateLabourItem = () => {
 };
 
 // --- 6. Delete Labour Item (Soft Delete) ---
-// Route: DELETE /api/v1/labour-items/:organizationId/:itemId
+// Route: DELETE /api/labour-items/v1/:organizationId/:itemId
 export const useDeleteLabourItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -221,7 +221,7 @@ export const useDeleteLabourItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/${itemId}`
+          `/api/labour-items/v1/${organizationId}/${itemId}`
         );
 
         if (data.ok) return data;
@@ -239,7 +239,7 @@ export const useDeleteLabourItem = () => {
 };
 
 // --- 7. Hard Delete Labour Item ---
-// Route: DELETE /api/v1/labour-items/:organizationId/:itemId/force
+// Route: DELETE /api/labour-items/v1/:organizationId/:itemId/force
 export const useHardDeleteLabourItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -252,7 +252,7 @@ export const useHardDeleteLabourItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.delete<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/${itemId}/force`
+          `/api/labour-items/v1/${organizationId}/${itemId}/force`
         );
 
         if (data.ok) return data;
@@ -269,7 +269,7 @@ export const useHardDeleteLabourItem = () => {
 };
 
 // --- 8. Recover Single Labour Item ---
-// Route: PATCH /api/v1/labour-items/:organizationId/:itemId/recover
+// Route: PATCH /api/labour-items/v1/:organizationId/:itemId/recover
 export const useRecoverSingleLabourItem = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -282,7 +282,7 @@ export const useRecoverSingleLabourItem = () => {
         if (!itemId) throw new Error("Item ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/${itemId}/recover`,
+          `/api/labour-items/v1/${organizationId}/${itemId}/recover`,
           {}
         );
 
@@ -301,7 +301,7 @@ export const useRecoverSingleLabourItem = () => {
 };
 
 // --- 9. Bulk Recover Labour Items ---
-// Route: PATCH /api/v1/labour-items/:organizationId/recover
+// Route: PATCH /api/labour-items/v1/:organizationId/recover
 export const useBulkRecoverLabourItems = () => {
   const { currentRole, organizationId } = useAuthData();
   const queryClient = useQueryClient();
@@ -313,7 +313,7 @@ export const useBulkRecoverLabourItems = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.patch<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/recover`,
+          `/api/labour-items/v1/${organizationId}/recover`,
           payload
         );
 
@@ -333,7 +333,7 @@ export const useBulkRecoverLabourItems = () => {
 
 
 // --- 2. Get Inactive Labour Items ---
-// Route: GET /api/v1/labour-items/:organizationId/inactive
+// Route: GET /api/labour-items/v1/:organizationId/inactive
 export const useGetInactiveLabourItems = () => {
   const { currentRole, organizationId } = useAuthData();
 
@@ -345,7 +345,7 @@ export const useGetInactiveLabourItems = () => {
         if (!organizationId) throw new Error("Organization ID is missing");
 
         const { data } = await Api.get<BaseApiResponse<any>>(
-          `/api/v1/labour-items/${organizationId}/inactive`
+          `/api/labour-items/v1/${organizationId}/inactive`
         );
 
         if (data.ok) return data.data;

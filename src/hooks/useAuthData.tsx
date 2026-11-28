@@ -7,7 +7,7 @@ export const useAuthData = () => {
   
   return {
     currentRole: auth.role as UserRole,
-    organizationId: auth.organizationId,
+    organizationId: auth.organizationId!,
     userId: auth._id,
     userName: auth.userName,
     isAuthenticated: auth.isAuthenticated,

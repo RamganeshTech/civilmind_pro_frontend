@@ -1,4 +1,4 @@
-import { Copy, ExternalLink } from 'lucide-react';
+import { Copy, ExternalLink, X } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -97,16 +97,10 @@ export const EvidencePreviewModal = ({ evidence, onClose }: EvidencePreviewModal
             subtitle={evidence ? `Uploaded ${formatDateTime(evidence.createdAt)}` : undefined}
             footer={
                 <>
-                    <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">
-                        Close
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={openInNewTab}
-                        disabled={!evidence?.proof?.url}
-                        className="w-full sm:w-auto"
-                    >
-                        <ExternalLink className="mr-2 size-4" />
+                    <Button type="button" variant="outline" leftIcon={<X className="size-4" />}
+                        onClick={onClose} className="w-full sm:w-auto">Close</Button>
+                    <Button type="button" leftIcon={<ExternalLink className="size-4" />}
+                        onClick={openInNewTab} disabled={!evidence?.proof?.url} className="w-full sm:w-auto">
                         Open in new tab
                     </Button>
                 </>

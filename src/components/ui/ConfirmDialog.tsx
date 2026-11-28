@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Trash2 } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/cn';
 
@@ -109,16 +109,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           >
             {cancelText}
           </Button>
-          <Button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className={cn(
-              'w-full sm:w-auto',
-              variant === 'danger' && 'bg-danger hover:bg-danger/90 border-danger text-primary-text'
-            )}
-          >
-            {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+          <Button type="button"
+            leftIcon={
+              loading ? <Loader2 className="size-4 animate-spin" />
+                : variant === 'danger' ? <Trash2 className="size-4" />
+                  : <CheckCircle2 className="size-4" />
+            }
+            onClick={onConfirm} disabled={loading}
+            className={cn('w-full sm:w-auto', variant === 'danger' && 'bg-danger hover:bg-danger/90 border-danger text-primary-text')}>
             {confirmText}
           </Button>
         </div>
