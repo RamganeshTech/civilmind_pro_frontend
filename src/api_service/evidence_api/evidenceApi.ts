@@ -185,3 +185,104 @@ export const useCreateEvidence = (projectId?: string) => {
     },
   });
 };
+
+
+
+// ============================================================================
+// 3b. Create / Upload Multiple Evidence (Multipart Form Data, max 20 files)
+// Route: POST /api/evidence/v1/:organizationId/:projectId/bulk
+// ============================================================================
+export interface ICreateMultipleEvidenceInput {
+  files: File[];
+  contextKind: ICreateEvidenceInput['contextKind'];
+  contextRefId?: ICreateEvidenceInput['contextRefId'];
+}
+
+export const useCreateMultipleEvidence = (projectId?: string) => {
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ICreateMultipleEvidenceInput) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error('Organization ID is missing');
+        if (!projectId) throw new Error('Project ID is missing');
+        if (!payload.files || payload.files.length === 0) throw new Error('At least one file is required');
+        if (payload.files.length > 20) throw new Error('Maximum 20 files allowed per upload');
+        if (!payload.contextKind) throw new Error('Context kind is required');
+
+        const formData = new FormData();
+        payload.files.forEach((file) => {
+          formData.append('files', file);
+        });
+        formData.append('contextKind', payload.contextKind);
+
+        if (payload.contextRefId !== undefined && payload.contextRefId !== null) {
+          formData.append('contextRefId', String(payload.contextRefId));
+        }
+
+        const url = `/api/evidence/v1/${organizationId!}/${projectId}/bulk`;
+        const { data } = await Api.post<BaseApiResponse<{ evidences: IEvidence[] }>>(url, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+
+        if (data.ok) return data;
+        throw new Error(data.message || 'Evidence upload failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [...evidenceKeys.lists(), organizationId!, projectId],
+      });
+    },
+  });
+};
+
+
+// ============================================================================
+// 4. Delete Evidence
+// Route: DELETE /api/evidence/v1/:organizationId/:projectId/:evidenceId
+// ============================================================================
+export interface IDeleteEvidenceInput {
+  evidenceId: string;
+}
+
+export const useDeleteEvidence = (projectId?: string) => {
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: IDeleteEvidenceInput) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error('Organization ID is missing');
+        if (!projectId) throw new Error('Project ID is missing');
+        if (!payload.evidenceId) throw new Error('Evidence ID is required');
+
+        const url = `/api/evidence/v1/${organizationId!}/${projectId}/${payload.evidenceId}`;
+        const { data } = await Api.delete<BaseApiResponse<IEvidence>>(url);
+
+        if (data.ok) return data;
+        throw new Error(data.message || 'Evidence deletion failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [...evidenceKeys.lists(), organizationId!, projectId],
+      });
+    },
+  });
+};
+
+

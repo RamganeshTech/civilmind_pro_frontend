@@ -185,7 +185,7 @@
 
 
 import { useState } from 'react';
-import { AlertCircle, ClipboardList, FileCheck2, Paperclip, RefreshCw } from 'lucide-react';
+import { AlertCircle, ClipboardList, Eye, FileCheck2, Paperclip, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { TableContainer, THead, Th, TBody, Tr, Td } from '../../components/ui/Table';
@@ -206,20 +206,36 @@ import {
 
 const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
 
-// Display-only labels — not persisted, keyed by the fixed formId.
-const FORM_LABELS: Record<string, { title: string; role: string }> = {
-  'FORM-01': { title: 'Structural Design Basis Report', role: 'Registered Structural Engineer' },
-  'FORM-02': { title: 'Commencement Notice', role: 'Registered Architect / Engineer' },
-  'FORM-03': { title: 'Progress Certificate — Plinth', role: 'Applicable registered professionals' },
-  'FORM-04': { title: 'Progress Certificate — Last Storey', role: 'Applicable registered professionals' },
-  'FORM-05': { title: 'Completion Report', role: 'Applicant / registered professionals' },
-  'FORM-06': { title: 'Building Completion Certificate (RA/RE)', role: 'Registered Architect / Engineer' },
-  'FORM-07': { title: 'Building Completion Certificate (Construction Engineer)', role: 'Registered Construction Engineer' },
-  'FORM-08': { title: 'Building Completion Certificate (Structural Engineer)', role: 'Registered Structural Engineer' },
-  'FORM-09-PLINTH': { title: 'Structural Inspection Report — Plinth', role: 'Registered Structural Engineer' },
-  'FORM-09-LASTSTOREY': { title: 'Structural Inspection Report — Last Storey', role: 'Registered Structural Engineer' },
-  'FORM-10': { title: 'Technical Audit Report', role: 'Quality Auditor' },
-  'AUTH-COMP-OCC': { title: 'Completion / Occupancy Approval', role: 'Competent authority' },
+// // Display-only labels — not persisted, keyed by the fixed formId.
+// export const FORM_LABELS: Record<string, { title: string; role: string }> = {
+//   'FORM-01': { title: 'Structural Design Basis Report', role: 'Registered Structural Engineer' },
+//   'FORM-02': { title: 'Commencement Notice', role: 'Registered Architect / Engineer' },
+//   'FORM-03': { title: 'Progress Certificate — Plinth', role: 'Applicable registered professionals' },
+//   'FORM-04': { title: 'Progress Certificate — Last Storey', role: 'Applicable registered professionals' },
+//   'FORM-05': { title: 'Completion Report', role: 'Applicant / registered professionals' },
+//   'FORM-06': { title: 'Building Completion Certificate (RA/RE)', role: 'Registered Architect / Engineer' },
+//   'FORM-07': { title: 'Building Completion Certificate (Construction Engineer)', role: 'Registered Construction Engineer' },
+//   'FORM-08': { title: 'Building Completion Certificate (Structural Engineer)', role: 'Registered Structural Engineer' },
+//   'FORM-09-PLINTH': { title: 'Structural Inspection Report — Plinth', role: 'Registered Structural Engineer' },
+//   'FORM-09-LASTSTOREY': { title: 'Structural Inspection Report — Last Storey', role: 'Registered Structural Engineer' },
+//   'FORM-10': { title: 'Technical Audit Report', role: 'Quality Auditor' },
+//   'AUTH-COMP-OCC': { title: 'Completion / Occupancy Approval', role: 'Competent authority' },
+// };
+
+
+export const FORM_LABELS: Record<string, { title: string; role: string; gateId: string }> = {
+  'FORM-01': { title: 'Structural Design Basis Report', role: 'Registered Structural Engineer', gateId: 'STR-04' },
+  'FORM-02': { title: 'Commencement Notice', role: 'Registered Architect / Engineer', gateId: 'COM-07' },
+  'FORM-03': { title: 'Progress Certificate — Plinth', role: 'Applicable registered professionals', gateId: 'PLT-10' },
+  'FORM-04': { title: 'Progress Certificate — Last Storey', role: 'Applicable registered professionals', gateId: 'LST-12' },
+  'FORM-05': { title: 'Completion Report', role: 'Applicant / registered professionals', gateId: 'ASB-15' },
+  'FORM-06': { title: 'Building Completion Certificate (RA/RE)', role: 'Registered Architect / Engineer', gateId: 'ASB-15' },
+  'FORM-07': { title: 'Building Completion Certificate (Construction Engineer)', role: 'Registered Construction Engineer', gateId: 'ASB-15' },
+  'FORM-08': { title: 'Building Completion Certificate (Structural Engineer)', role: 'Registered Structural Engineer', gateId: 'ASB-15' },
+  'FORM-09-PLINTH': { title: 'Structural Inspection Report — Plinth', role: 'Registered Structural Engineer', gateId: 'PLT-10' },
+  'FORM-09-LASTSTOREY': { title: 'Structural Inspection Report — Last Storey', role: 'Registered Structural Engineer', gateId: 'LST-12' },
+  'FORM-10': { title: 'Technical Audit Report', role: 'Quality Auditor', gateId: 'ASB-15' },
+  'AUTH-COMP-OCC': { title: 'Completion / Occupancy Approval', role: 'Competent authority', gateId: 'OCC-16' },
 };
 
 const STATUS_STYLES: Record<StatutoryFormStatus, string> = {
@@ -334,6 +350,8 @@ const StatutoryForms = () => {
                 <Th>Responsible role</Th>
                 <Th>Proofs</Th>
                 <Th>Status</Th>
+                <Th className="text-right">Actions</Th>
+
               </tr>
             </THead>
             <TBody>
@@ -365,6 +383,16 @@ const StatutoryForms = () => {
                         <StatusBadge status={f.status} />
                         {f.status === 'COMPLETE' && <FileCheck2 className="size-4 text-success" />}
                       </div>
+                    </Td>
+                    <Td className="text-right">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        leftIcon={<Eye className="size-3.5" />}
+                      >
+                        View
+                      </Button>
                     </Td>
                   </Tr>
                 );

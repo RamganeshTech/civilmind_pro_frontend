@@ -127,6 +127,8 @@ export const statutoryFormKeys = {
   details: () => [...statutoryFormKeys.all, "detail"] as const,
   detail: (organizationId?: string, projectId?: string, formId?: string) =>
     [...statutoryFormKeys.details(), organizationId, projectId, formId] as const,
+  byGate: (organizationId: string, projectId?: string, gateId?: string) =>
+    ['statutoryForms', organizationId, projectId, 'gate', gateId] as const,
 };
 
 // ============================================================================
@@ -305,14 +307,7 @@ export const useUpdateStatutoryFormDraft = (projectId?: string) => {
         throw new Error(errorMessage, { cause: error });
       }
     },
-    // onSuccess: (_, variables) => {
-    //   queryClient.invalidateQueries({
-    //     queryKey: [...statutoryFormKeys.lists(), organizationId, projectId],
-    //   });
-    //   queryClient.invalidateQueries({
-    //     queryKey: statutoryFormKeys.detail(organizationId, projectId, variables.formId),
-    //   });
-    // },
+   
 
     onSuccess: (data) => {
       queryClient.invalidateQueries({
@@ -418,15 +413,7 @@ export const useUploadStatutoryProofs = (projectId?: string) => {
         throw new Error(errorMessage, { cause: error });
       }
     },
-    // onSuccess: (_, variables) => {
-    //   queryClient.invalidateQueries({
-    //     queryKey: [...statutoryFormKeys.lists(), organizationId, projectId],
-    //   });
-    //   queryClient.invalidateQueries({
-    //     queryKey: statutoryFormKeys.detail(organizationId, projectId, variables.formId),
-    //   });
-    // },
-
+   
     onSuccess: (data) => {
       queryClient.invalidateQueries({
         queryKey: [...statutoryFormKeys.lists(), organizationId, projectId],
@@ -438,3 +425,36 @@ export const useUploadStatutoryProofs = (projectId?: string) => {
 
   });
 };
+
+
+// ============================================================================
+// Get Statutory Forms by Gate
+// Route: GET /api/statutory-form/v1/:organizationId/:projectId/gate/:gateId
+// ============================================================================
+export const useGetStatutoryFormsByGate = (projectId?: string, gateId?: string) => {
+  const { currentRole, organizationId } = useAuthData();
+
+  return useQuery({
+    queryKey: statutoryFormKeys.byGate(organizationId!, projectId, gateId),
+    queryFn: async () => {
+      try {
+        checkPermission(currentRole, READ_ROLES);
+        if (!organizationId) throw new Error('Organization ID is missing');
+        if (!projectId) throw new Error('Project ID is missing');
+        if (!gateId) throw new Error('Gate ID is required');
+
+        const url = `/api/statutoryform/v1/${organizationId}/${projectId}/gate/${gateId}`;
+        const { data } = await Api.get<BaseApiResponse<{ forms: IStatutoryForm[] }>>(url);
+
+        if (data.ok) return data.data?.forms ?? [];
+        throw new Error(data.message || 'Failed to fetch statutory forms');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    enabled: !!currentRole && !!organizationId && !!projectId && !!gateId,
+  });
+};
+

@@ -7,6 +7,8 @@ import { Label } from '../../components/ui/Label';
 import { Notice } from '../../components/ui/Notice';
 import { toast } from '../../components/ui/toast/Toast';
 import { useLockLifeCycleGate } from '../../api_service/lifeCycle_api/lifeCycleApi';
+import { SearchSelect, type SelectOption } from '../../components/ui/SearchSelect';
+import { ProfessionalRole } from '../../api_service/projectAppointment_api/projectAppointmentApi';
 
 interface LockGateModalProps {
   open: boolean;
@@ -15,6 +17,8 @@ interface LockGateModalProps {
   gateTitle: string;
   onClose: () => void;
 }
+
+export const roleOptions = Object.values(ProfessionalRole).map((r) => ({ value: r, label: r }));
 
 export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: LockGateModalProps) => {
   const lockMutation = useLockLifeCycleGate(projectId, gateId);
@@ -31,7 +35,7 @@ export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: L
     setErrors({});
   }, [open]);
 
-  const handleLock = () => {
+  const handleLock = async () => {
     const next = {
       role: role.trim() ? undefined : 'Role is required',
       registrationNumber: registrationNumber.trim() ? undefined : 'Registration number is required',
@@ -39,17 +43,16 @@ export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: L
     setErrors(next);
     if (next.role || next.registrationNumber) return;
 
-    lockMutation.mutate(
-      { role: role.trim(), registrationNumber: registrationNumber.trim() },
-      {
-        onSuccess: () => {
-          toast.success('Gate locked and signed off');
-          onClose();
-        },
-        onError: (err) => toast.error(err.message),
-      }
-    );
+    try {
+      await lockMutation.mutateAsync({ role: role.trim(), registrationNumber: registrationNumber.trim() });
+      toast.success('Gate locked and signed off');
+      onClose();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
+
+
 
   return (
     <Modal
@@ -92,7 +95,7 @@ export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: L
           <Label htmlFor="lock-role" className="text-sm font-medium">
             Professional role
           </Label>
-          <Input
+          {/* <Input
             id="lock-role"
             placeholder="e.g. Architect, Structural Engineer"
             value={role}
@@ -103,6 +106,17 @@ export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: L
             disabled={isLocking}
             aria-invalid={!!errors.role}
             aria-describedby={errors.role ? 'lock-role-error' : undefined}
+          /> */}
+
+          <SearchSelect
+            options={roleOptions}
+            value={role}
+            onChange={(option: SelectOption) => {
+              setRole(String(option.value));
+              setErrors((p) => ({ ...p, role: undefined }));
+            }}
+            placeholder="Select role"
+            disabled={isLocking}
           />
           {errors.role && (
             <p id="lock-role-error" role="alert" className="text-xs text-danger">
@@ -121,6 +135,12 @@ export const LockGateModal = ({ open, projectId, gateId, gateTitle, onClose }: L
             onChange={(e) => {
               setRegistrationNumber(e.target.value);
               setErrors((p) => ({ ...p, registrationNumber: undefined }));
+            }}
+              onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleLock();
+              }
             }}
             disabled={isLocking}
             autoComplete="off"

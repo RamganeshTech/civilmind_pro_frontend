@@ -1,37 +1,45 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, Loader2, Lock, Paperclip, RotateCcw, Save, Workflow } from 'lucide-react';
-import { Card, CardContent, CardHeader } from '../../components/ui/Card';
+import { AlertTriangle, ChevronRight, Download, FileText, Lock, RotateCcw, Save, ShieldAlert, Trash2, Upload, Video } from 'lucide-react';
+
+// import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Label } from '../../components/ui/Label';
 import { Notice } from '../../components/ui/Notice';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { SearchSelect } from '../../components/ui/SearchSelect';
 import { Skeleton } from '../../components/ui/Skeleton';
-// import { Textarea } from '../../components/ui/Textarea';
 import { toast } from '../../components/ui/toast/Toast';
 import { cn } from '../../lib/cn';
-import { useAuthData } from '../../hooks/useAuthData';
-import type { UserRole } from '../../features/slices/authSlice';
-// import {
-//   useGetLifeCycleGateById,
-//   useUpdateLifeCycleGateDraft,
-//   type GateApplicability,
-//   type IGateChecklistItem,
-//   type ILifeCycle,
-// } from '../../api_service/lifeCycleApi';
-import { LockGateModal } from './LockGateModal';
-import {
-  APPLICABILITY_OPTIONS,
-  STATUS_META,
-  getChecklistProgress,
-} from './lifeCycleUtils';
-import { useGetLifeCycleGateById, useUpdateLifeCycleGateDraft, type GateApplicability, type IGateChecklistItem, type ILifeCycle } from '../../api_service/lifeCycle_api/lifeCycleApi';
-import { formatDateTime } from '../evidence_pages/evidenceUtils';
 
-const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
+import { LockGateModal } from './LockGateModal';
+import { APPLICABILITY_OPTIONS, STATUS_META, getChecklistProgress, toGateStage, type GateStage } from './lifeCycleUtils';
+import {
+  useGetLifeCycleGateById,
+  useUpdateLifeCycleGateDraft,
+  useUploadGateEvidence,
+  type GateApplicability,
+  type IControlIds,
+  type IGateChecklistItem,
+  type IGateEvidence,
+  // type ILifeCycle,
+} from '../../api_service/lifeCycle_api/lifeCycleApi';
+import { formatDateTime } from '../evidence_pages/evidenceUtils';
+import InfoTooltip from '../../components/ui/InfoTooltip';
+import { ImageGallery, type IFileUpload } from '../../components/shared/ImageGallery';
+import { useDeleteEvidence } from '../../api_service/evidence_api/evidenceApi';
+// import { useRaiseGateControl } from '../../api_service/gateControl_api/gateControlApi';
+import RaiseControlButtons from '../gateControlls_pages/RaiseControlButtons';
+import { useNavigate } from 'react-router-dom';
+import { FORM_LABELS } from '../statutoryForm_pages/StatutoryForms';
+import { useGetStatutoryFormsByGate } from '../../api_service/statutoryForm_api/statutoryFormApi';
+
+interface IImageProofItem extends IFileUpload {
+  evidenceId: string;
+}
+
+
 
 interface GateForm {
   applicability: GateApplicability;
@@ -40,99 +48,199 @@ interface GateForm {
   checklist: IGateChecklistItem[];
 }
 
-const toForm = (g?: ILifeCycle | null): GateForm => ({
-  applicability: g?.applicability ?? 'PENDING',
-  naReason: g?.naReason ?? '',
-  notes: g?.notes ?? '',
-  checklist: (g?.checklist ?? []).map((i) => ({ _id: i._id, label: i.label, checked: i.checked })),
+const toForm = (stage: GateStage): GateForm => ({
+  applicability: stage.applicability,
+  naReason: stage.naReason ?? '',
+  notes: stage.notes ?? '',
+  checklist: stage.checklist.map((i) => ({ _id: i._id, label: i.label, checked: i.checked })),
 });
 
-type EvidenceRef = ILifeCycle['evidenceIds'][number];
+// type EvidenceRef = ILifeCycle['evidenceIds'][number];
 
 const Detail = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col gap-0.5">
-    <dt className="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-    <dd className="min-w-0 break-words text-sm text-body">{children}</dd>
+    <dt className="text-[10px] font-medium uppercase tracking-wide text-muted">{label}</dt>
+    <dd className="min-w-0 break-words text-xs text-body">{children}</dd>
   </div>
 );
 
-const GateSkeleton = () => (
-  <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading gate">
-    <div className="grid gap-3 lg:grid-cols-3">
-      <div className="flex flex-col gap-3 lg:col-span-2">
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="h-72 w-full rounded-xl" />
-      </div>
-      <Skeleton className="h-64 w-full rounded-xl" />
-    </div>
+const GateDetailSkeleton = () => (
+  <div className="grid gap-3 lg:grid-cols-3" aria-busy="true" aria-label="Loading gate">
+    <Skeleton className="h-64 w-full rounded-xl lg:col-span-2" />
+    <Skeleton className="h-64 w-full rounded-xl" />
   </div>
 );
 
-const LifeCycleGate = () => {
-  const { projectId, gateId } = useParams() as { projectId: string; gateId: string };
+interface LifeCycleGateProps {
+  projectId: string;
+  gateId: string;
+  canEdit: boolean;
+}
+
+const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
   const navigate = useNavigate();
-  const { currentRole } = useAuthData();
-  const canEdit = !!currentRole && WRITE_ROLES.includes(currentRole);
-
-  const { data: gate, isLoading, isError, error } = useGetLifeCycleGateById(projectId, gateId);
+  // `record` is undefined while loading, ILifeCycle while initialized, and null once the
+  // fetch completes but this project hasn't saved this gate yet — all three are distinct,
+  // and only the first is a loading state. `isFetched` tells them apart.
+  const { data: record, isLoading, isFetched, isError, error } = useGetLifeCycleGateById(projectId, gateId);
   const updateMutation = useUpdateLifeCycleGateDraft(projectId, gateId);
+  const uploadMutation = useUploadGateEvidence(projectId, gateId);
+  const deleteMutation = useDeleteEvidence(projectId);
+  const { data: gateForms } = useGetStatutoryFormsByGate(projectId, gateId);
 
-  const initialForm = useMemo(() => toForm(gate), [gate]);
-  const [form, setForm] = useState<GateForm>(initialForm);
+  const pendingMandatoryForms = useMemo(
+    () => (gateForms ?? []).filter((f) => f.applicability === 'REQUIRED' && f.status === 'DRAFT'),
+    [gateForms]
+  );
+
+  const stage = useMemo(
+    () => (isFetched ? toGateStage(record ?? null, gateId) : null),
+    [isFetched, record, gateId]
+  );
+
+  // Hook-derived, so it has to live above the early returns below — grouping proofs by
+  // type mirrors how the statutory form screen shows its evidence.
+  const { images, pdfs, videoCount } = useMemo(() => {
+    const evidences = (stage?.evidenceIds ?? []).filter(
+      (e): e is IGateEvidence => typeof e !== 'string' && !!e.proof
+    );
+    return {
+      images: evidences
+        .filter((e) => e.proof!.type === 'image')
+        .map<IFileUpload>((e) => ({
+          evidenceId: e._id,
+
+          type: 'image',
+          key: e.proof!.key,
+          url: e.proof!.url,
+          originalName: e.proof!.originalName,
+          uploadedAt: e.proof!.uploadedAt ?? new Date().toISOString(),
+        })),
+      pdfs: evidences.filter((e) => e.proof!.type === 'pdf'),
+      videoCount: evidences.filter((e) => e.proof!.type === 'video')?.length,
+    };
+  }, [stage]);
+
+  const initialForm = useMemo(() => (stage ? toForm(stage) : null), [stage]);
+  const [form, setForm] = useState<GateForm | null>(initialForm);
   const [reasonError, setReasonError] = useState<string>();
   const [isLockOpen, setIsLockOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
+  // New gate selected, or a poll brought in a fresh record — resync the draft form.
   useEffect(() => {
     setForm(initialForm);
     setReasonError(undefined);
   }, [initialForm]);
 
   const isDirty = useMemo(
-    () => JSON.stringify(form) !== JSON.stringify(initialForm),
+    () => !!form && JSON.stringify(form) !== JSON.stringify(initialForm),
     [form, initialForm]
   );
 
-  const listPath = `/project-layout/${projectId}/lifecycle`;
-  const backButton = (
-    <Button
-      type="button"
-      variant="outline"
-      leftIcon={<ArrowLeft className="size-4" />}
-      onClick={() => navigate(listPath)}
-      className="w-full sm:w-auto"
-    >
-      All gates
-    </Button>
+  const blockers = useMemo(
+    () => (stage?.record?.controlIds ?? []).filter((c): c is IControlIds => typeof c !== 'string'),
+    [stage]
   );
 
-  if (isLoading) return <GateSkeleton />;
+  const requiredForms = useMemo(
+    () => Object.entries(FORM_LABELS).filter(([, meta]) => meta.gateId === gateId),
+    [gateId]
+  );
 
-  if (isError || !gate) {
+  if (isLoading || !form || !stage) {
+    return <GateDetailSkeleton />;
+  }
+
+  if (isError) {
     return (
-      <section className="flex flex-col gap-3">
-        <Notice tone="danger" title="Unable to load this gate">
-          <span>{error?.message ?? 'Gate not found'}</span>
-        </Notice>
-        <div>{backButton}</div>
-      </section>
+      <Notice tone="danger" title="Unable to load this gate">
+        <span>{error?.message ?? 'Something went wrong'}</span>
+      </Notice>
     );
   }
 
-  const isLocked = gate.status === 'LOCKED';
+  const isLocked = stage.status === 'LOCKED';
   const editable = canEdit && !isLocked;
   const isSaving = updateMutation.isPending;
-  const status = STATUS_META[gate.status];
+  const isUploading = uploadMutation.isPending;
+
+  const status = STATUS_META[stage.status];
   const { done, total } = getChecklistProgress({ checklist: form.checklist });
-  const evidenceRefs: EvidenceRef[] = gate.evidenceIds;
-  const signOff = gate.signOff;
+  const signOff = stage.signOff;
+
+  const handleFilesSelected = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || !editable) return;
+    try {
+      await uploadMutation.mutateAsync({ files: Array.from(fileList) });
+      toast.success('Evidence uploaded');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to upload evidence');
+    }
+  };
+
+
+  const handleDeleteImage = async (image: IFileUpload) => {
+    const evidenceId = (image as IImageProofItem).evidenceId;
+    if (!evidenceId || !editable) return;
+    try {
+      await deleteMutation.mutateAsync({ evidenceId });
+      toast.success('Evidence removed');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to remove evidence');
+    }
+  };
+
+  const handleDeletePdf = async (evidenceId: string) => {
+    if (!editable) return;
+    try {
+      await deleteMutation.mutateAsync({ evidenceId });
+      toast.success('Evidence removed');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to remove evidence');
+    }
+  };
+
 
   const toggleItem = (index: number) =>
-    setForm((prev) => ({
-      ...prev,
-      checklist: prev.checklist.map((it, i) => (i === index ? { ...it, checked: !it.checked } : it)),
-    }));
+    setForm((prev) =>
+      prev
+        ? {
+          ...prev,
+          checklist: prev.checklist.map((it, i) => (i === index ? { ...it, checked: !it.checked } : it)),
+        }
+        : prev
+    );
 
-  const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
+
+  const checklistRequired = form.applicability === 'REQUIRED';
+  const checklistEditable = form.applicability !== 'NA';
+  const checklistIncomplete = checklistRequired && total > 0 && done < total;
+  // const hasEvidence = evidenceRefs.length > 0;
+  const hasEvidence = images?.length + pdfs?.length + videoCount > 0;
+  const hasNotes = !!form.notes.trim();
+  const naReasonMissing = form.applicability === 'NA' && !form.naReason.trim();
+  const hasRecord = hasEvidence || hasNotes || (total > 0 && done === total);
+
+  // Priority order matches why the button is actually disabled, not just "is dirty".
+  const lockDisabledReason = !stage.record
+    ? 'This stage has never been saved. Make a change (check an item, add a note, or set applicability) and save a draft before you can lock it.'
+    : isDirty
+      ? 'Save your draft before locking.'
+      : isSaving
+        ? 'Saving in progress…'
+        : naReasonMissing
+          ? 'A reason is required when the gate is marked not applicable.'
+          : checklistIncomplete
+            ? `${total - done} checklist item(s) are still open.`
+            : !hasRecord
+              // ? 'Add at least a note or attach evidence before locking.'
+              ? 'Complete the checklist, or add a note or attach evidence before locking.'
+              : null;
+
+  const lockHint = lockDisabledReason;
+
+  const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editable || !isDirty || isSaving) return;
 
@@ -141,289 +249,494 @@ const LifeCycleGate = () => {
       return;
     }
 
-    updateMutation.mutate(
-      {
+    try {
+      await updateMutation.mutateAsync({
         checklist: form.checklist,
         notes: form.notes,
         applicability: form.applicability,
         naReason: form.applicability === 'NA' ? form.naReason.trim() : '',
-      },
-      {
-        onSuccess: () => toast.success('Draft saved'),
-        onError: (err) => toast.error(err.message),
-      }
-    );
+      });
+      toast.success('Draft saved');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save draft');
+    }
   };
 
+
+
   return (
-    <>
-      <section aria-labelledby="gate-heading" className="flex flex-col gap-3">
-        <PageHeader
-          id="gate-heading"
-          icon={Workflow}
-          title={gate.title}
-          description={`${gate.gateId} · ${gate.phase}`}
-          action={backButton}
-        />
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
+        <form onSubmit={handleSave} noValidate className="flex flex-col rounded-xl border border-border bg-surface shadow-none lg:col-span-2">
+          <div className="flex flex-col gap-2 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="shrink-0 rounded border border-border bg-table-header px-1.5 py-0.5 font-mono text-[10px] font-semibold text-heading">
+                {stage.gateId}
+              </span>
+              <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{stage.phase}</span>
+              <Badge
+                size="sm"
+                variant={status.variant}
+                icon={<status.icon className="size-2.5" />}
+                role="presentation"
+                className="ml-auto"
+              >
+                {status.label}
+              </Badge>
+            </div>
+            <h2 className="text-lg font-semibold text-heading">{stage.title}</h2>
+            <p className="text-xs text-muted">{stage.description}</p>
 
-        {gate.status === 'REVIEW_REQUIRED' && (
-          <Notice tone="danger" title="Review required">
-            <span>{gate.reviewReason || 'This gate needs to be reviewed before it can be locked again.'}</span>
-          </Notice>
-        )}
-        {isLocked && (
-          <Notice tone="info" title="This gate is locked">
-            <span>It is read-only. Sign-off details are shown on the right.</span>
-          </Notice>
-        )}
-        {!canEdit && !isLocked && (
-          <Notice tone="info" title="View only">
-            <span>Your role doesn&apos;t have permission to edit lifecycle gates.</span>
-          </Notice>
-        )}
+            {stage.status === 'REVIEW_REQUIRED' && (
+              <Notice tone="danger" title="Review required">
+                <span>{stage.reviewReason || 'This gate needs to be reviewed before it can be locked again.'}</span>
+              </Notice>
+            )}
+            {isLocked && (
+              <Notice tone="info" title="This gate is locked">
+                <span>It is read-only. Sign-off details are shown on the right.</span>
+              </Notice>
+            )}
+            {!canEdit && !isLocked && (
+              <Notice tone="info" title="View only">
+                <span>Your role doesn&apos;t have permission to edit lifecycle gates.</span>
+              </Notice>
+            )}
+          </div>
 
-        <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
-          <form onSubmit={handleSave} noValidate className="flex flex-col gap-3 lg:col-span-2">
-            {/* Applicability */}
-            <Card>
-              <CardHeader title="Applicability" subtitle="Whether this gate applies to the project." />
-              <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-                <SearchSelect
-                  label="Applicability"
-                  options={APPLICABILITY_OPTIONS}
-                  value={form.applicability}
-                  onChange={(opt) => {
-                    setForm((p) => ({ ...p, applicability: opt.value as GateApplicability }));
-                    setReasonError(undefined);
-                  }}
-                  isClearable={false}
-                  disabled={!editable || isSaving}
-                />
-                {form.applicability === 'NA' && (
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="na-reason" className="text-sm font-medium">
-                      Reason for not applicable
-                    </Label>
-                    <textarea
-                      id="na-reason"
-                      rows={3}
-                      value={form.naReason}
-                      onChange={(e) => {
-                        setForm((p) => ({ ...p, naReason: e.target.value }));
-                        setReasonError(undefined);
-                      }}
-                      disabled={!editable || isSaving}
-                      aria-invalid={!!reasonError}
-                      aria-describedby={reasonError ? 'na-reason-error' : undefined}
-                    />
-                    {reasonError && (
-                      <p id="na-reason-error" role="alert" className="text-xs text-danger">
-                        {reasonError}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Checklist */}
-            <Card>
-              <CardHeader
-                title="Checklist"
-                subtitle="Confirm each item before sign-off."
-                action={
-                  <Badge size="sm" variant={total > 0 && done === total ? 'success' : 'default'} role="presentation">
-                    {done}/{total} done
-                  </Badge>
-                }
-              />
-              <CardContent className="p-4 sm:p-5">
-                {form.checklist.length === 0 ? (
-                  <p className="text-sm text-muted">This gate has no checklist items.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {form.checklist.map((item, index) => (
-                      <li key={item._id ?? index}>
-                        <label
-                          className={cn(
-                            'flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors',
-                            item.checked && 'bg-surface-hover',
-                            editable && !isSaving ? 'cursor-pointer hover:bg-surface-hover' : 'cursor-default'
-                          )}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={item.checked}
-                            onChange={() => toggleItem(index)}
-                            disabled={!editable || isSaving}
-                            className="mt-0.5 size-4 shrink-0 accent-primary"
-                          />
-                          <span className={cn('min-w-0 text-body', item.checked && 'text-muted line-through')}>
-                            {item.label}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Notes */}
-            <Card>
-              <CardHeader title="Notes" subtitle="Observations recorded against this gate." />
-              <CardContent className="p-4 sm:p-5">
-                <Label htmlFor="gate-notes" className="sr-only">
-                  Notes
+          <div className="flex flex-col gap-3 border-t border-border p-3">
+            <SearchSelect
+              label="Applicability"
+              options={APPLICABILITY_OPTIONS}
+              value={form.applicability}
+              onChange={(opt) => {
+                setForm((p) => (p ? { ...p, applicability: opt.value as GateApplicability } : p));
+                setReasonError(undefined);
+              }}
+              isClearable={false}
+              disabled={!editable || isSaving}
+            />
+            {form.applicability === 'NA' && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`na-reason-${stage.gateId}`} className="text-xs font-medium">
+                  Reason for not applicable
                 </Label>
                 <textarea
-                  id="gate-notes"
-                  rows={4}
-                  placeholder="Add notes…"
-                  value={form.notes}
-                  onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                  disabled={!editable || isSaving}
-                />
-              </CardContent>
-            </Card>
-
-            {editable && (
-              <footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  leftIcon={<RotateCcw className="size-4" />}
-                  onClick={() => {
-                    setForm(initialForm);
+                  id={`na-reason-${stage.gateId}`}
+                  rows={2}
+                  value={form.naReason}
+                  onChange={(e) => {
+                    setForm((p) => (p ? { ...p, naReason: e.target.value } : p));
                     setReasonError(undefined);
                   }}
-                  disabled={!isDirty || isSaving}
-                  className="w-full sm:w-auto"
-                >
-                  Reset
-                </Button>
-                <Button
-                  type="submit"
-                  leftIcon={isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                  disabled={!isDirty || isSaving}
-                  className="w-full sm:w-auto"
-                >
-                  Save draft
-                </Button>
-              </footer>
+                  disabled={!editable || isSaving}
+                  aria-invalid={!!reasonError}
+                  aria-describedby={reasonError ? `na-reason-error-${stage.gateId}` : undefined}
+                  className={cn(
+                    'w-full rounded-md border bg-surface px-2.5 py-2 text-xs text-body outline-none transition-colors',
+                    'placeholder:text-muted disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-muted',
+                    reasonError ? 'border-danger focus:border-danger' : 'border-border focus:border-primary'
+                  )}
+                />
+                {reasonError && (
+                  <p id={`na-reason-error-${stage.gateId}`} role="alert" className="text-[11px] text-danger">
+                    {reasonError}
+                  </p>
+                )}
+              </div>
             )}
-          </form>
+          </div>
 
-          <aside className="flex flex-col gap-3">
-            {/* Status & sign-off */}
-            <Card>
-              <CardHeader
-                title="Status & sign-off"
-                action={
-                  <Badge size="sm" variant={status.variant} icon={<status.icon className="size-3" />} role="presentation">
-                    {status.label}
-                  </Badge>
-                }
-              />
-              <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-                {signOff ? (
-                  <dl className="flex flex-col gap-3">
-                    <Detail label="Signed by">{signOff.actorName}</Detail>
-                    <Detail label="Role">{signOff.actorRole}</Detail>
-                    <Detail label="Registration no.">{signOff.actorReg}</Detail>
-                    <Detail label="Signed at">{formatDateTime(signOff.signedAt)}</Detail>
-                  </dl>
-                ) : (
-                  <p className="text-sm text-muted">Not signed off yet.</p>
-                )}
 
-                {canEdit && !isLocked && (
-                  <div className="flex flex-col gap-2">
-                    <Button
-                      type="button"
-                      leftIcon={<Lock className="size-4" />}
-                      onClick={() => setIsLockOpen(true)}
-                      disabled={isDirty || isSaving}
-                      className="w-full"
+          <div className="flex flex-col gap-2 border-t border-border p-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-heading">Checklist</h3>
+              <Badge size="sm" variant={total > 0 && done === total ? 'success' : 'default'} role="presentation">
+                {done}/{total}
+              </Badge>
+            </div>
+            {!checklistEditable && (
+              <p className="text-[11px] text-muted">
+                Not applicable for this gate — checklist is disabled.
+              </p>
+            )}
+            {!checklistRequired && checklistEditable && (
+              <p className="text-[11px] text-muted">
+                Not yet required for this gate's applicability — you may still check items.
+              </p>
+            )}
+            {form.checklist.length === 0 ? (
+              <p className="text-xs text-muted">This gate has no checklist items.</p>
+            ) : (
+              <ul className={cn('flex flex-col gap-1.5', !checklistEditable && 'opacity-50')}>
+                {form.checklist.map((item, index) => (
+                  <li key={item._id ?? index}>
+                    <label
+                      className={cn(
+                        'flex items-start gap-2 rounded-md border border-border px-2.5 py-2 text-xs transition-colors',
+                        item.checked && 'bg-surface-hover',
+                        editable && !isSaving && checklistEditable ? 'cursor-pointer hover:bg-surface-hover' : 'cursor-not-allowed'
+                      )}
                     >
-                      Lock gate
-                    </Button>
-                    {isDirty ? (
-                      <p className="text-xs text-muted">Save your draft before locking.</p>
-                    ) : total > 0 && done < total && form.applicability !== 'NA' ? (
-                      <p className="text-xs text-muted">{total - done} checklist item(s) are still open.</p>
-                    ) : null}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={() => toggleItem(index)}
+                        disabled={!editable || isSaving || !checklistEditable}
+                        className="mt-0.5 size-3.5 shrink-0 accent-primary disabled:cursor-not-allowed"
+                      />
+                      <span className={cn('min-w-0 text-body', item.checked && 'text-muted line-through')}>
+                        {item.label}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
-            {/* Evidence */}
-            <Card>
-              <CardHeader
-                title="Evidence"
-                action={
-                  <Badge size="sm" role="presentation">
-                    {evidenceRefs.length}
-                  </Badge>
-                }
-              />
-              <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
-                {evidenceRefs.length === 0 ? (
-                  <p className="text-sm text-muted">No evidence attached to this gate yet.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {evidenceRefs.map((ref, i) => {
-                      const isObject = typeof ref === 'object' && ref !== null;
-                      const name = isObject ? ref.originalName || 'Evidence file' : `Evidence file ${i + 1}`;
-                      const url = isObject ? ref.url : undefined;
-                      return (
-                        <li
-                          key={isObject ? ref._id : ref}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
-                        >
-                          <span className="min-w-0 truncate text-body" title={name}>
-                            {name}
-                          </span>
-                          {url && (
-                            <a
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`Open ${name}`}
-                              className="shrink-0 text-primary hover:text-primary-hover"
-                            >
-                              <ExternalLink className="size-4" />
-                            </a>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
+          <div className="flex flex-col gap-3 border-t border-border p-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-heading">Evidence</h3>
+              <Badge size="sm" role="presentation">
+                {images.length + pdfs.length + videoCount}
+              </Badge>
+            </div>
+
+            {editable && (
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!isUploading) setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  void handleFilesSelected(e.dataTransfer.files);
+                }}
+                className={cn(
+                  'flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-border px-3 py-6 text-center transition-colors',
+                  isDragging && 'border-primary bg-primary/5',
+                  isUploading && 'pointer-events-none opacity-60'
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  leftIcon={<Paperclip className="size-4" />}
-                  onClick={() => navigate(`/project-layout/${projectId}/evidence`)}
-                  className="w-full"
-                >
-                  Go to evidence
-                </Button>
-              </CardContent>
-            </Card>
-          </aside>
-        </div>
-      </section>
+              >
+                <Upload className={cn('size-5', isDragging ? 'text-primary' : 'text-muted')} />
+                <p className="text-xs font-medium text-heading">
+                  {isUploading ? 'Uploading…' : 'Drag and drop files here'}
+                </p>
+                <p className="text-[11px] text-muted">
+                  Image, PDF or video proof — or <span className="font-medium text-primary">browse files</span>
+                </p>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,application/pdf,video/*"
+                  className="sr-only"
+                  disabled={isUploading}
+                  onChange={(e) => {
+                    void handleFilesSelected(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[11px] font-medium text-muted">Image proofs</Label>
+              {/* <ImageGallery images={images} heightClass="h-16 sm:h-20" widthClass="w-16 sm:w-20" /> */}
+
+              <ImageGallery
+                images={images}
+                handleDelete={editable ? handleDeleteImage : undefined}
+                heightClass="h-16 sm:h-20"
+                widthClass="w-16 sm:w-20"
+              />
+
+            </div>
+
+            {pdfs.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[11px] font-medium text-muted">Document proofs (PDF)</Label>
+                <div className="flex flex-col gap-1.5">
+                  {pdfs.map((e) => (
+                    <div key={e._id} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <FileText className="size-4 shrink-0 text-danger" />
+                        <p className="truncate text-xs font-medium text-heading">
+                          {e.proof?.originalName ?? 'PDF Document'}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <a href={e.proof?.url} target="_blank" rel="noopener noreferrer">
+                          <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+                            Open
+                          </Button>
+                        </a>
+                        {editable && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Trash2 className="size-3.5" />}
+                            className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                            onClick={() => void handleDeletePdf(e._id)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {videoCount > 0 && (
+              <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-xs text-muted">
+                <Video className="size-4 shrink-0" />
+                {`${videoCount} video(s) attached — viewer coming soon`}
+              </div>
+            )}
+
+          </div>
+
+
+          <div className="flex flex-col gap-2 border-t border-border p-3">
+            <Label htmlFor={`gate-notes-${stage.gateId}`} className="text-xs font-semibold text-heading">
+              Notes
+            </Label>
+            <textarea
+              id={`gate-notes-${stage.gateId}`}
+              rows={3}
+              placeholder="Add notes…"
+              value={form.notes}
+              onChange={(e) => setForm((p) => (p ? { ...p, notes: e.target.value } : p))}
+              disabled={!editable || isSaving}
+              className={cn(
+                'w-full rounded-md border-2 border-border bg-surface px-2.5 py-2 text-xs text-body outline-none transition-colors',
+                'placeholder:text-muted focus:border-primary disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-muted'
+              )}
+            />
+          </div>
+
+          {/* {editable && (
+            <footer className="flex flex-col-reverse gap-2 border-t border-border p-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<RotateCcw className="size-3.5" />}
+                onClick={() => {
+                  setForm(initialForm);
+                  setReasonError(undefined);
+                }}
+                disabled={!isDirty || isSaving}
+                className="w-full sm:w-auto"
+              >
+                Reset
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                leftIcon={<Save className="size-3.5" />}
+                isLoading={isSaving}
+                loadingText="Saving…"
+                disabled={!isDirty}
+                className="w-full sm:w-auto"
+              >
+                Save draft
+              </Button>
+            </footer>
+          )} */}
+
+          {(editable || canEdit) && (
+            <footer className="flex flex-col gap-2 border-t border-border p-3">
+              {editable && (
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<RotateCcw className="size-3.5" />}
+                    onClick={() => {
+                      setForm(initialForm);
+                      setReasonError(undefined);
+                    }}
+                    disabled={!isDirty || isSaving}
+                    className="w-full sm:w-auto"
+                  >
+                    Reset
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    leftIcon={<Save className="size-3.5" />}
+                    isLoading={isSaving}
+                    loadingText="Saving…"
+                    disabled={!isDirty}
+                    className="w-full sm:w-auto"
+                  >
+                    Save draft
+                  </Button>
+                </div>
+              )}
+
+              {canEdit && (
+                <div className="flex flex-col gap-1.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
+                  <Label className="text-[11px] font-medium text-muted">Raise a control</Label>
+                  <RaiseControlButtons projectId={projectId} gateId={gateId} />
+                </div>
+              )}
+            </footer>
+          )}
+
+        </form>
+
+        <aside className="flex flex-col rounded-xl border border-border bg-surface shadow-none">
+          <div className="flex flex-col gap-3 p-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-heading">Status & sign-off</h3>
+              <Badge size="sm" variant={status.variant} icon={<status.icon className="size-3" />} role="presentation">
+                {status.label}
+              </Badge>
+            </div>
+            {signOff ? (
+              <dl className="flex flex-col gap-2">
+                <Detail label="Signed by">{signOff.actorName}</Detail>
+                <Detail label="Role">{signOff.actorRole}</Detail>
+                <Detail label="Registration no.">{signOff.actorReg}</Detail>
+                <Detail label="Signed at">{formatDateTime(signOff.signedAt)}</Detail>
+              </dl>
+            ) : (
+              <p className="text-xs text-muted">Not signed off yet.</p>
+            )}
+
+
+            {blockers.length > 0 && (
+              <div className="flex flex-col gap-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                <h3 className="text-xs font-semibold text-heading">
+                  Blockers <span className="font-normal text-muted">({blockers.length})</span>
+                </h3>
+                <div className="flex flex-col gap-1.5">
+                  {blockers.map((c) => (
+                    <button
+                      key={c._id}
+                      type="button"
+                      // onClick={() =>
+                      //   navigate(`/project-layout/${projectId}/controls`, { state: { focusControlId: c._id } })
+                      // }
+
+                      onClick={() =>
+                        navigate(`/project-layout/${projectId}/controls?controlId=${c._id}`)
+                      }
+                      className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
+                    >
+                      <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-danger" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        {/* <div className="flex items-center gap-1.5">
+                          <Badge size="sm" variant="danger" role="presentation">
+                            {c.type}
+                          </Badge>
+                        </div> */}
+                        <div className="flex items-center gap-1.5">
+                          {c.controlNo && (
+                            <span className="font-mono text-xs font-semibold text-heading">{c.controlNo}</span>
+                          )}
+                          <Badge size="sm" variant="danger" role="presentation">
+                            {c.type}
+                          </Badge>
+                        </div>
+                        <p className="line-clamp-2 text-[11px] text-muted">{c.description}</p>
+                      </div>
+                      <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {requiredForms.length > 0 && (
+              <div className="flex flex-col gap-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                <h3 className="text-xs font-semibold text-heading">
+                  Required forms <span className="font-normal text-muted">({requiredForms.length})</span>
+                </h3>
+                <div className="flex flex-col gap-1.5">
+                  {requiredForms.map(([formId, meta]) => (
+                    <button
+                      key={formId}
+                      type="button"
+                      onClick={() =>
+                        navigate(`/project-layout/${projectId}/statutory-forms`, { state: { focusFormId: formId } })
+                      }
+                      className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
+                    >
+                      <FileText className="mt-0.5 size-3.5 shrink-0 text-warning" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <Badge size="sm" variant="warning" role="presentation">
+                            {formId}
+                          </Badge>
+                        </div>
+                        <p className="line-clamp-2 text-[11px] text-muted">{meta.title}</p>
+                      </div>
+                      <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {canEdit && !isLocked && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    leftIcon={<Lock className="size-3.5" />}
+                    onClick={() => setIsLockOpen(true)}
+                    disabled={!!lockDisabledReason}
+                    className="w-full"
+                  >
+                    Lock gate
+                  </Button>
+                  <InfoTooltip
+                    title="Locking this gate"
+                    description={
+                      lockDisabledReason ??
+                      'Locking requires a saved draft, a completed checklist (or an N/A reason), attached evidence, and a verified professional sign-off.'
+                    }
+                  />
+                </div>
+                {lockHint && (
+                  <p className="flex items-center gap-1 text-[11px] text-muted">
+                    <AlertTriangle className="size-3 shrink-0" /> {lockHint}
+                  </p>
+                )}
+
+                {pendingMandatoryForms?.length > 0 && (
+                  <p className="flex items-center gap-1 text-[11px] text-warning">
+                    <AlertTriangle className="size-3 shrink-0" />
+                    {pendingMandatoryForms.length} mandatory form{pendingMandatoryForms.length > 1 ? 's' : ''} not
+                    yet signed: {pendingMandatoryForms.map((f) => f.formId).join(', ')}
+                  </p>
+                )}
+
+              </div>
+            )}
+          </div>
+        </aside>
+
+      </div>
 
       <LockGateModal
         open={isLockOpen}
         projectId={projectId}
-        gateId={gateId}
-        gateTitle={gate.title}
+        gateId={stage.gateId}
+        gateTitle={stage.title}
         onClose={() => setIsLockOpen(false)}
       />
-    </>
+    </div>
   );
 };
 

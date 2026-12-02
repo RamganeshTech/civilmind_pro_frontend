@@ -108,6 +108,7 @@ export const getOwnerProjectMenu = (projectId: string): MenuItem[] => {
         { name: 'Lifecycle', path: `${base}/lifecycle`, icon: Workflow },
         { name: 'Legal Sources', path: `${base}/legalsource`, icon: ShieldCheck },
         { name: 'Statutory Form', path: `${base}/statutory-forms`, icon: ClipboardList },
+        { name: 'Control', path: `${base}/controls`, icon: ClipboardList },
         { name: 'Inspection', path: `${base}/inspection`, icon: ClipboardCheck },
         { name: 'Project Audit', path: `${base}/project-audit`, icon: History },
         // Add Layouts / Inspection Lots / Evidence here as they get built

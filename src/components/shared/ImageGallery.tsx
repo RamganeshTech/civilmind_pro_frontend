@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-    Images, 
-    FileText, 
-    Maximize2, 
-    Download, 
-    Trash2, 
-    X, 
-    ChevronLeft, 
-    ChevronRight 
+import {
+    Images,
+    FileText,
+    Maximize2,
+    Download,
+    Trash2,
+    X,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react';
 // import { downloadImageUtil } from '../../api_services/download_api/downloadApi'; // Adjust path if needed
 
@@ -22,7 +22,7 @@ export interface IFileUpload {
 
 interface ImageGalleryProps {
     images: IFileUpload[];
-    handleDelete?: (image: IFileUpload) => void;
+    handleDelete?: (image: IFileUpload) => void | Promise<void>;
     heightClass?: string;
     widthClass?: string;
 }
@@ -31,7 +31,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
     images,
     handleDelete,
     heightClass = "h-32 sm:h-40 md:h-48",
-    widthClass = "w-32 sm:w-40 md:w-48" 
+    widthClass = "w-32 sm:w-40 md:w-48"
 }) => {
     const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -57,14 +57,14 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
     // --- Handlers ---
     const handleNext = (e?: React.MouseEvent) => {
         e?.stopPropagation();
-        setSelectedIndex((prev) => 
+        setSelectedIndex((prev) =>
             prev !== null ? (prev === images.length - 1 ? 0 : prev + 1) : null
         );
     };
 
     const handlePrev = (e?: React.MouseEvent) => {
         e?.stopPropagation();
-        setSelectedIndex((prev) => 
+        setSelectedIndex((prev) =>
             prev !== null ? (prev === 0 ? images.length - 1 : prev - 1) : null
         );
     };
@@ -82,16 +82,37 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
         // });
     };
 
-    const onDeleteClick = (e: React.MouseEvent, image: IFileUpload) => {
+    // const onDeleteClick = (e: React.MouseEvent, image: IFileUpload) => {
+    //     e.stopPropagation();
+    //     if (handleDelete && selectedIndex !== null) {
+    //         handleDelete(image);
+
+    //         if (images.length <= 1) {
+    //             handleClose();
+    //         } else if (selectedIndex === images.length - 1) {
+    //             setSelectedIndex(selectedIndex - 1);
+    //         }
+    //     }
+    // };
+
+
+    const onDeleteClick = async (e: React.MouseEvent, image: IFileUpload) => {
         e.stopPropagation();
-        if (handleDelete && selectedIndex !== null) {
-            handleDelete(image);
-            
-            if (images.length <= 1) {
-                handleClose();
-            } else if (selectedIndex === images.length - 1) {
-                setSelectedIndex(selectedIndex - 1);
-            }
+        if (!handleDelete || selectedIndex === null) return;
+
+        try {
+            // Wait for the real deletion (API call + cache update) to finish before
+            // touching the index — otherwise we shift/close against a count that
+            // hasn't changed yet, or navigate away even when the delete failed.
+            await handleDelete(image);
+        } catch {
+            return; // deletion failed — stay put on the current image
+        }
+
+        if (images.length <= 1) {
+            handleClose();
+        } else if (selectedIndex === images.length - 1) {
+            setSelectedIndex(selectedIndex - 1);
         }
     };
 
@@ -109,16 +130,16 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
             {/* --- GRID GALLERY VIEW --- */}
             <div className="flex flex-wrap gap-3 items-center justify-start">
                 {images.map((img, idx) => (
-                    <div 
-                        key={img.key || idx} 
+                    <div
+                        key={img.key || idx}
                         onClick={() => setSelectedIndex(idx)}
                         className={`${heightClass} ${widthClass} relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-surface transition-all shadow-sm hover:shadow-md`}
                     >
                         {img.type === 'image' ? (
-                            <img 
-                                src={img.url} 
-                                alt={img.originalName || 'Uploaded Image'} 
-                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" 
+                            <img
+                                src={img.url}
+                                alt={img.originalName || 'Uploaded Image'}
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                 loading="lazy"
                             />
                         ) : (
@@ -129,7 +150,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
                                 </span>
                             </div>
                         )}
-                        
+
                         {/* Hover Overlay indicator */}
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                             <Maximize2 size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-md" />
@@ -140,26 +161,26 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
 
             {/* --- FULLSCREEN LIGHTBOX (PORTAL) --- */}
             {selectedIndex !== null && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/90 backdrop-blur-md animate-in fade-in duration-200" 
-                    onClick={handleClose} 
+                <div
+                    className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/90 backdrop-blur-md animate-in fade-in duration-200"
+                    onClick={handleClose}
                 >
                     {/* Top Right Actions */}
                     <div className="absolute top-4 sm:top-6 right-4 sm:right-6 flex items-center gap-4 sm:gap-6 z-50 bg-black/40 px-4 py-2.5 rounded-full backdrop-blur-sm border border-white/10">
-                        
+
                         {/* Download */}
-                        <button 
+                        <button
                             onClick={(e) => handleDownloadClick(e, images[selectedIndex])}
                             className="text-white/70 hover:text-white transition-colors"
                             title="Download"
                         >
                             <Download size={20} />
                         </button>
-                        
+
                         {/* Delete */}
                         {handleDelete && (
-                            <button 
-                                onClick={(e) => onDeleteClick(e, images[selectedIndex])} 
+                            <button
+                                onClick={(e) => onDeleteClick(e, images[selectedIndex])}
                                 className="text-white/70 hover:text-danger transition-colors"
                                 title="Delete"
                             >
@@ -169,8 +190,8 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
 
                         {/* Close */}
                         <div className="w-px h-5 bg-white/20 mx-1"></div>
-                        <button 
-                            onClick={handleClose} 
+                        <button
+                            onClick={handleClose}
                             className="text-white/70 hover:text-danger transition-colors"
                             title="Close"
                         >
@@ -181,14 +202,14 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
                     {/* Navigation Arrows */}
                     {images.length > 1 && (
                         <>
-                            <button 
-                                onClick={handlePrev} 
+                            <button
+                                onClick={handlePrev}
                                 className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition-all p-2 sm:p-4 z-50 hover:scale-110"
                             >
                                 <ChevronLeft size={48} className="drop-shadow-lg" />
                             </button>
-                            <button 
-                                onClick={handleNext} 
+                            <button
+                                onClick={handleNext}
                                 className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition-all p-2 sm:p-4 z-50 hover:scale-110"
                             >
                                 <ChevronRight size={48} className="drop-shadow-lg" />
@@ -198,12 +219,12 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
 
                     {/* Content Display */}
                     <div className="relative max-w-[95vw] sm:max-w-[85vw] max-h-[85vh] flex flex-col items-center justify-center" onClick={e => e.stopPropagation()}>
-                        
+
                         {images[selectedIndex].type === 'image' ? (
-                            <img 
-                                src={images[selectedIndex].url} 
-                                alt={images[selectedIndex].originalName} 
-                                className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl select-none" 
+                            <img
+                                src={images[selectedIndex].url}
+                                alt={images[selectedIndex].originalName}
+                                className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl select-none"
                                 draggable={false}
                             />
                         ) : (
@@ -211,7 +232,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = ({
                                 <FileText size={64} className="text-danger mb-4 stroke-[1.5]" />
                                 <h3 className="text-xl font-bold text-heading mb-2 break-all">{images[selectedIndex].originalName}</h3>
                                 <p className="text-muted text-sm mb-8">Preview is not available for PDF documents.</p>
-                                <button 
+                                <button
                                     onClick={(e) => handleDownloadClick(e, images[selectedIndex])}
                                     className="flex items-center bg-primary text-white px-6 py-2.5 rounded-lg font-semibold hover:bg-primary-hover transition-colors shadow-sm"
                                 >

@@ -33,6 +33,7 @@ import StatutoryFormSingle from './pages/statutoryForm_pages/StatutoryFormSingle
 import ProjectAppointments from './pages/projectAppointment_pages/ProjectAppointments'
 import InspectionLots from './pages/inspectionLot_pages/InspectionLots'
 import ProjectAudit from './pages/projectAudit_pages/ProjectAudit'
+import Control from './pages/control_pages/Control'
 
 const App = () => {
   const { isLoading } = useAuthCheck();
@@ -105,7 +106,8 @@ const App = () => {
               <Route path="project-appointment" element={<ProjectAppointments />} />
               <Route path="evidence" element={<Evidence />} />
               <Route path="lifecycle" element={<LifeCycle />} />
-              <Route path="lifecycle/:gateId" element={<LifeCycleGate />} />
+              <Route path="controls" element={<Control />} />
+              {/* <Route path="lifecycle/:gateId" element={<LifeCycleGate />} /> */}
               <Route path="legalsource" element={<LegalsourceAndStandards />} />
               <Route path="inspection" element={<InspectionLots />} />
               <Route path="statutory-forms" element={<StatutoryForms />} />

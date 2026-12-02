@@ -4,6 +4,7 @@ import type { BaseApiResponse } from '../material_api/materialCategoryApi';
 import { checkPermission } from '../../utils/utils';
 import { Api } from '../../lib/api';
 import type { UserRole } from '../../features/slices/authSlice';
+import type { IControl } from '../control_api/controlApi';
 
 // --- Roles defined by Express router ---
 const READ_ROLES: UserRole[] = ['owner', 'admin', 'cto', 'staff'];
@@ -28,6 +29,27 @@ export interface IGateSignOff {
   signedAt: string | Date;
 }
 
+
+export interface IGateEvidenceProof {
+  type: 'image' | 'pdf' | 'video' | string;
+  key: string;
+  url: string;
+  originalName?: string;
+  uploadedAt?: string;
+}
+
+
+export interface IGateEvidence {
+  _id: string;
+  proof: IGateEvidenceProof | null;
+  context?: { kind: string; refId: unknown };
+}
+
+export type IControlIds = Pick<
+  IControl,
+  "_id" | "type" | "description" | "severity" | "controlNo" | "blocksWork" | "affectedFromGateId"
+>;
+
 export interface ILifeCycle {
   _id: string;
   organizationId: string;
@@ -38,7 +60,9 @@ export interface ILifeCycle {
   applicability: GateApplicability;
   naReason?: string | null;
   checklist: IGateChecklistItem[];
-  evidenceIds: string[] | Array<{ _id: string; url?: string; originalName?: string; type?: string }>;
+  // evidenceIds: string[] | Array<{ _id: string; url?: string; originalName?: string; type?: string }>;
+    evidenceIds: string[] | IGateEvidence[];
+    controlIds: string[] | IControlIds[]
   notes?: string | null;
   status: GateStatus;
   signOff?: IGateSignOff | null;
@@ -122,7 +146,9 @@ export const useGetLifeCycleGateById = (projectId?: string, gateId?: string) => 
         const url = `/api/life-cycle/v1/${organizationId!}/${projectId}/${gateId}`;
         const { data } = await Api.get<BaseApiResponse<{ gate: ILifeCycle }>>(url);
 
-        if (data.ok) return data.data?.gate;
+        // if (data.ok) return data.data?.gate;
+                if (data.ok) return data.data?.gate ?? null;
+
         throw new Error(data.message || 'Failed to fetch lifecycle gate details');
       } catch (error: any) {
         const errorMessage =
@@ -229,6 +255,57 @@ export const useLockLifeCycleGate = (projectId?: string, gateId?: string) => {
 
         if (data.ok) return data.data;
         throw new Error(data.message || 'Locking lifecycle gate failed');
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || 'An unexpected error occurred';
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: lifeCycleKeys.detail(organizationId!, projectId, gateId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: lifeCycleKeys.list(organizationId!, projectId),
+      });
+    },
+  });
+};
+
+
+// ============================================================================
+// 6. Upload Gate Evidence
+// Route: PUT /api/life-cycle/v1/:organizationId/:projectId/:gateId/evidence
+// ============================================================================
+export interface IUploadGateEvidenceInput {
+  files: File[];
+}
+
+export const useUploadGateEvidence = (projectId?: string, gateId?: string) => {
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ files }: IUploadGateEvidenceInput) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error('Organization ID is missing');
+        if (!projectId) throw new Error('Project ID is missing');
+        if (!gateId) throw new Error('Gate ID is required');
+        if (!files || files.length === 0) throw new Error('At least one file is required');
+
+        const formData = new FormData();
+        files.forEach((file) => formData.append('files', file));
+
+        const url = `/api/life-cycle/v1/${organizationId!}/${projectId}/${gateId}/evidence`;
+        const { data } = await Api.put<BaseApiResponse<{ gate: ILifeCycle }>>(url, formData, 
+
+          { headers: { "Content-Type": "multipart/form-data" } }
+
+        );
+
+        if (data.ok) return data.data;
+        throw new Error(data.message || 'Evidence upload failed');
       } catch (error: any) {
         const errorMessage =
           error.response?.data?.message || error.message || 'An unexpected error occurred';

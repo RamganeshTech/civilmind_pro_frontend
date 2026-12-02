@@ -1,168 +1,144 @@
+
+//  second version
+
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, ListChecks, Paperclip, Play, RefreshCw, SearchX, Workflow, X } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Paperclip, RefreshCw, SearchX, Workflow } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Input } from '../../components/ui/Input';
-import { Label } from '../../components/ui/Label';
+// import { Input } from '../../components/ui/Input';
+// import { Label } from '../../components/ui/Label';
 import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { SearchSelect } from '../../components/ui/SearchSelect';
+// import { SearchSelect } from '../../components/ui/SearchSelect';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { toast } from '../../components/ui/toast/Toast';
 import { cn } from '../../lib/cn';
 import { useAuthData } from '../../hooks/useAuthData';
 import type { UserRole } from '../../features/slices/authSlice';
-import {
-  useGetLifeCycleGates,
-  useInitializeLifeCycleGates,
-  type GateStatus,
-  type ILifeCycle,
-} from '../../api_service/lifeCycle_api/lifeCycleApi';
+import { useGetLifeCycleGates, type GateStatus } from '../../api_service/lifeCycle_api/lifeCycleApi';
 import {
   APPLICABILITY_META,
-  STATUS_FILTER_OPTIONS,
+  // STATUS_FILTER_OPTIONS,
   STATUS_META,
-  getChecklistProgress,
-  getGatePath,
+  buildGateStages,
+  // getChecklistProgress,
+  getNextGateId,
   groupByPhase,
+  type GateStage,
 } from './lifeCycleUtils';
+import LifeCycleGate from './LifeCycleGate';
 
 // Mirrors WRITE_ROLES in the lifecycle hooks file (export it there and import to avoid drift).
-const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto'];
+const WRITE_ROLES: UserRole[] = ['owner', 'admin', 'cto', "staff"];
 
 type StatusFilter = GateStatus | 'all';
 
-// ---------------------------------------------------------------------------
-// Small pieces
-// ---------------------------------------------------------------------------
-
-const StatItem = ({ label, value, dot }: { label: string; value: number; dot: string }) => (
-  <div className="flex items-center gap-2.5 rounded-lg bg-surface-hover px-3 py-2">
-    <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', dot)} />
-    <dt className="text-xs text-muted">{label}</dt>
-    <dd className="ml-auto text-sm font-semibold text-heading">{value}</dd>
-  </div>
-);
-
-const GateRow = ({ gate, projectId }: { gate: ILifeCycle; projectId: string }) => {
-  const status = STATUS_META[gate.status];
-  const applicability = APPLICABILITY_META[gate.applicability];
-  const { done, total } = getChecklistProgress(gate);
+const GateRow = ({
+  stage,
+  active,
+  onSelect,
+}: {
+  stage: GateStage;
+  active: boolean;
+  onSelect: () => void;
+}) => {
+  const status = STATUS_META[stage.status];
+  const applicability = APPLICABILITY_META[stage.applicability];
+  // const { done, total } = getChecklistProgress(stage);
 
   return (
     <li>
-      <Link
-        to={getGatePath(projectId, gate.gateId)}
-        className="flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none sm:flex-row sm:items-center sm:gap-4"
+
+      <button
+        type="button"
+        onClick={onSelect}
+        className={cn(
+          'flex w-full cursor-pointer flex-col gap-1.5 rounded-md border-l-2 border-transparent px-3 py-2.5 text-left text-xs transition-colors hover:bg-surface-hover',
+          active && 'border-primary bg-surface-hover'
+        )}
       >
-        <span className="w-fit shrink-0 rounded-md border border-border bg-table-header px-2 py-1 font-mono text-xs font-semibold text-heading sm:w-20 sm:text-center">
-          {gate.gateId}
-        </span>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-heading">{gate.title}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
-            <span className="inline-flex items-center gap-1">
-              <ListChecks className="size-3.5" aria-hidden="true" />
-              {done}/{total} checks
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 rounded border border-border bg-table-header px-1.5 py-0.5 font-mono text-[10px] font-semibold text-heading">
+              {stage.gateId}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Paperclip className="size-3.5" aria-hidden="true" />
-              {gate.evidenceIds.length} evidence
-            </span>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
-          <Badge size="sm" variant={applicability.variant} role="presentation">
-            {applicability.label}
-          </Badge>
-          <Badge
-            size="sm"
-            variant={status.variant}
-            icon={<status.icon className="size-3" />}
-            role="presentation"
+            <span className="truncate font-medium text-heading">{stage.title}</span>
+          </div>
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium',
+              stage.status === 'LOCKED' && 'bg-success/10 text-success',
+              stage.status === 'REVIEW_REQUIRED' && 'bg-warning/10 text-warning',
+              stage.status === 'DRAFT' && 'bg-danger/10 text-danger'
+            )}
           >
+            <status.icon className="size-2.5" aria-hidden="true" />
             {status.label}
-          </Badge>
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-[10px] text-muted">
+          <span className="inline-flex items-center gap-1">
+            <Paperclip className="size-3" aria-hidden="true" />
+            {stage.evidenceIds.length}
+          </span>
+          {applicability.label !== 'Pending' && (
+            <Badge size="sm" variant={applicability.variant} role="presentation" className="ml-auto">
+              {applicability.label}
+            </Badge>
+          )}
         </div>
 
-        <ChevronRight className="hidden size-4 shrink-0 text-muted sm:block" aria-hidden="true" />
-      </Link>
+      </button>
     </li>
   );
 };
 
 const LifeCycleSkeleton = () => (
   <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading lifecycle gates">
-    <Skeleton className="h-36 w-full rounded-xl" />
-    <Skeleton className="h-16 w-full rounded-xl" />
-    <Skeleton className="h-64 w-full rounded-xl" />
+    <Skeleton className="h-10 w-full rounded-xl" />
+    <Skeleton className="h-96 w-full rounded-xl" />
   </div>
 );
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
 
 const LifeCycle = () => {
   const { projectId } = useParams() as { projectId: string };
   const { currentRole } = useAuthData();
   const canEdit = !!currentRole && WRITE_ROLES.includes(currentRole);
 
+  // Backend initializes gates lazily on first write (draft save / evidence / lock) — the
+  // frontend never calls an init mutation; it just shows all 18 config gates regardless
+  // of whether this project has any records yet.
   const { data, isLoading, isError, error, refetch, isFetching } = useGetLifeCycleGates(projectId);
-  const initMutation = useInitializeLifeCycleGates(projectId);
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [isInitConfirmOpen, setIsInitConfirmOpen] = useState(false);
+  const stages = useMemo(() => buildGateStages(data ?? []), [data]);
 
-  const gates = useMemo(() => data ?? [], [data]);
+  const [search, _setSearch] = useState('');
+  const [statusFilter, _setStatusFilter] = useState<StatusFilter>('all');
+  const [selectedGateId, setSelectedGateId] = useState<string | null>(null);
 
-  const counts = useMemo(() => {
-    const by = (s: GateStatus) => gates.filter((g) => g.status === s).length;
-    const locked = by('LOCKED');
-    return {
-      total: gates.length,
-      locked,
-      draft: by('DRAFT'),
-      review: by('REVIEW_REQUIRED'),
-      percent: gates.length ? Math.round((locked / gates.length) * 100) : 0,
-    };
-  }, [gates]);
+  // Default selection: the current required gate (first not-yet-locked), not always gate 0.
+  const defaultGateId = useMemo(() => getNextGateId(stages), [stages]);
+  const activeGateId = selectedGateId ?? defaultGateId;
+  const activeStage = stages.find((s) => s.gateId === activeGateId) ?? stages[0];
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return gates.filter(
-      (g) =>
-        (statusFilter === 'all' || g.status === statusFilter) &&
-        (!q || g.gateId.toLowerCase().includes(q) || g.title.toLowerCase().includes(q))
+    return stages.filter(
+      (s) =>
+        (statusFilter === 'all' || s.status === statusFilter) &&
+        (!q || s.gateId.toLowerCase().includes(q) || s.title.toLowerCase().includes(q))
     );
-  }, [gates, search, statusFilter]);
+  }, [stages, search, statusFilter]);
 
   const phases = useMemo(() => groupByPhase(filtered), [filtered]);
-  const hasFilters = !!search || statusFilter !== 'all';
+  // const hasFilters = !!search || statusFilter !== 'all';
 
-  const clearFilters = () => {
-    setSearch('');
-    setStatusFilter('all');
-  };
-
-  const handleInitialize = () => {
-    initMutation.mutate(undefined, {
-      onSuccess: () => {
-        toast.success('Lifecycle gates initialized');
-        setIsInitConfirmOpen(false);
-      },
-      onError: (err) => {
-        toast.error(err.message);
-        setIsInitConfirmOpen(false);
-      },
-    });
-  };
+  // const clearFilters = () => {
+  //   setSearch('');
+  //   setStatusFilter('all');
+  // };
 
   const header = (
     <PageHeader
@@ -174,10 +150,14 @@ const LifeCycle = () => {
         <Button
           type="button"
           variant="outline"
-          leftIcon={<RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />}
+          size="sm"
+          isLoading={isFetching}
+          loadingText="Refreshing…"
+
+          leftIcon={<RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} />}
           onClick={() => refetch()}
           disabled={isFetching}
-          className="w-full sm:w-auto"
+          className="w-full text-xs sm:w-auto"
         >
           Refresh
         </Button>
@@ -205,164 +185,55 @@ const LifeCycle = () => {
     );
   }
 
-  // Gates not created yet for this project
-  if (gates.length === 0) {
-    return (
-      <section aria-labelledby="lifecycle-heading" className="flex flex-col gap-3">
-        {header}
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-table-header text-muted">
-              <Workflow className="size-6" />
-            </div>
-            <div className="max-w-md">
-              <p className="text-base font-semibold text-heading">Lifecycle gates not set up</p>
-              <p className="mt-1 text-sm text-muted">
-                {canEdit
-                  ? 'Initialize the standard gates for this project. Evidence can be attached to a gate once it exists.'
-                  : 'Lifecycle gates have not been initialized for this project yet.'}
-              </p>
-            </div>
-            {canEdit && (
-              <Button
-                type="button"
-                leftIcon={<Play className="size-4" />}
-                onClick={() => setIsInitConfirmOpen(true)}
-              >
-                Initialize gates
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-
-        <ConfirmDialog
-          open={isInitConfirmOpen}
-          title="Initialize lifecycle gates?"
-          description="This creates the standard set of gates and checklists for this project."
-          confirmText="Initialize"
-          loading={initMutation.isPending}
-          onConfirm={handleInitialize}
-          onCancel={() => setIsInitConfirmOpen(false)}
-        />
-      </section>
-    );
-  }
-
   return (
     <section aria-labelledby="lifecycle-heading" className="flex flex-col gap-3">
       {header}
 
-      {/* Overview */}
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:p-4">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-heading">Overall progress</p>
-              <p className="text-xs text-muted">
-                {counts.locked} of {counts.total} gates locked
-              </p>
-            </div>
-            <span className="text-2xl font-semibold text-heading">{counts.percent}%</span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label="Gates locked"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={counts.percent}
-            className="h-2 w-full overflow-hidden rounded-full bg-surface-hover"
-          >
-            <div
-              className="h-full rounded-full bg-success transition-[width]"
-              style={{ width: `${counts.percent}%` }}
-            />
-          </div>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <StatItem label="Total" value={counts.total} dot="bg-primary" />
-            <StatItem label="Locked" value={counts.locked} dot="bg-success" />
-            <StatItem label="Draft" value={counts.draft} dot="bg-muted" />
-            <StatItem label="Review" value={counts.review} dot="bg-warning" />
-          </dl>
-        </CardContent>
-      </Card>
-
-      {/* Filters */}
-      <Card>
-        <CardContent className="grid gap-3 p-3 sm:grid-cols-[1fr_14rem_auto] sm:items-end sm:p-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="gate-search" className="text-sm font-medium">
-              Search
-            </Label>
-            <Input
-              id="gate-search"
-              placeholder="Gate ID or title"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <SearchSelect
-            label="Status"
-            options={STATUS_FILTER_OPTIONS}
-            value={statusFilter}
-            onChange={(opt) => setStatusFilter(opt.value as StatusFilter)}
-            isClearable={false}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            leftIcon={<X className="size-4" />}
-            onClick={clearFilters}
-            disabled={!hasFilters}
-            className="h-11 w-full sm:w-auto"
-          >
-            Clear
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Gates grouped by phase */}
-      {phases.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-table-header text-muted">
-              <SearchX className="size-6" />
-            </div>
-            <p className="text-base font-semibold text-heading">No gates match your filters</p>
-            <Button type="button" variant="outline" leftIcon={<X className="size-4" />} onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        phases.map(({ phase, gates: phaseGates }, index) => {
-          const lockedInPhase = phaseGates.filter((g) => g.status === 'LOCKED').length;
-          const headingId = `phase-${index}`;
-          return (
-            <section key={phase} aria-labelledby={headingId} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3 px-1">
-                <h3
-                  id={headingId}
-                  className="text-xs font-semibold uppercase tracking-wide text-muted"
-                >
+    
+      {/* Rail + selected gate detail */}
+      <div className="grid gap-3 lg:grid-cols-[260px_1fr] lg:items-start">
+        <Card className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+          {phases.length === 0 ? (
+            <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
+              <SearchX className="size-5 text-muted" aria-hidden="true" />
+              <p className="text-xs text-muted">No gates match your filters</p>
+            </CardContent>
+          ) : (
+            phases.map(({ phase, gates: phaseGates }) => (
+              <div key={phase}>
+                <div className="bg-table-header px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
                   {phase}
-                </h3>
-                <span className="text-xs text-muted">
-                  {lockedInPhase}/{phaseGates.length} locked
-                </span>
-              </div>
-              <Card>
+                </div>
                 <ul className="divide-y divide-border">
-                  {phaseGates.map((gate) => (
-                    <GateRow key={gate._id} gate={gate} projectId={projectId} />
+                  {phaseGates.map((stage) => (
+                    <GateRow
+                      key={stage.gateId}
+                      stage={stage}
+                      active={stage.gateId === activeGateId}
+                      onSelect={() => setSelectedGateId(stage.gateId)}
+                    />
                   ))}
                 </ul>
-              </Card>
-            </section>
-          );
-        })
-      )}
-    </section>
+              </div>
+            ))
+          )}
+        </Card>
+
+   
+        <div className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+          {activeStage ? (
+            <LifeCycleGate projectId={projectId} gateId={activeGateId} canEdit={canEdit} />
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center text-xs text-muted">
+                Select a gate to view details.
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+      </div>
+    </section >
   );
 };
 
