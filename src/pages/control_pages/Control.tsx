@@ -684,15 +684,7 @@ function ControlEvidence({
         }
     };
 
-    // const handleDeleteImage = async (image: IGalleryImage) => {
-    //     if (!editable) return;
-    //     try {
-    //         await deleteEvidenceMutation.mutateAsync({ evidenceId: image.evidenceId });
-    //         toast.success('Evidence removed');
-    //     } catch (err: any) {
-    //         toast.error(err.message || 'Failed to remove evidence');
-    //     }
-    // };
+    
 
     const handleDeleteImage = async (image: IFileUpload) => {
         const evidenceId = (image as IGalleryImage).evidenceId;
@@ -941,30 +933,7 @@ function ControlDetail({ control, projectId, getControlIdRefetch }: { control: I
 
     return (
         <div className="flex flex-col gap-4">
-            {/* <div className="flex flex-wrap items-center gap-2">
-                <Pill tone={TYPE_META[control.type].tone}>{TYPE_META[control.type].label}</Pill>
-                <Pill tone={SEVERITY_TONE[control.severity]}>{control.severity}</Pill>
-                <Pill tone={STATUS_TONE[control.status]}>{control.status}</Pill>
-                {control.blocksWork && <Pill tone="danger">Blocks work</Pill>}
-            </div> */}
-
-            {/* <div className="flex flex-wrap items-center gap-2">
-                <Pill tone={TYPE_META[control.type].tone}>{TYPE_META[control.type].label}</Pill>
-                <Pill tone={SEVERITY_TONE[control.severity]} icon={<Gauge className="size-3" />}>
-                    {control.severity} severity
-                </Pill>
-                <Pill
-                    tone={STATUS_TONE[control.status]}
-                    icon={control.status === 'OPEN' ? <CircleDot className="size-3" /> : <CheckCircle2 className="size-3" />}
-                >
-                    {control.status === 'OPEN' ? 'Open' : 'Closed'}
-                </Pill>
-                {control.blocksWork && (
-                    <Pill tone="danger" icon={<Ban className="size-3" />}>
-                        Blocks work
-                    </Pill>
-                )}
-            </div> */}
+           
 
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

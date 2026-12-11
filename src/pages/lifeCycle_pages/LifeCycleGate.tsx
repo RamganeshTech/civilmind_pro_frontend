@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertTriangle, ChevronRight, Download, FileText, Lock, RotateCcw, Save, ShieldAlert, Trash2, Upload, Video } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Download, FileText, Lock, RotateCcw, Save, Scale, ShieldAlert, Trash2, Upload, Video } from 'lucide-react';
 
 // import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
@@ -34,6 +34,7 @@ import RaiseControlButtons from '../gateControlls_pages/RaiseControlButtons';
 import { useNavigate } from 'react-router-dom';
 import { FORM_LABELS } from '../statutoryForm_pages/StatutoryForms';
 import { useGetStatutoryFormsByGate } from '../../api_service/statutoryForm_api/statutoryFormApi';
+import { useGetIsAllLegalSourcesVerified } from '../../api_service/legalSource_api/legalSourceApi';
 
 interface IImageProofItem extends IFileUpload {
   evidenceId: string;
@@ -87,6 +88,7 @@ const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
   const uploadMutation = useUploadGateEvidence(projectId, gateId);
   const deleteMutation = useDeleteEvidence(projectId);
   const { data: gateForms } = useGetStatutoryFormsByGate(projectId, gateId);
+  const { data: legalSources = [] } = useGetIsAllLegalSourcesVerified(projectId);
 
   const pendingMandatoryForms = useMemo(
     () => (gateForms ?? []).filter((f) => f.applicability === 'REQUIRED' && f.status === 'DRAFT'),
@@ -222,6 +224,12 @@ const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
   const naReasonMissing = form.applicability === 'NA' && !form.naReason.trim();
   const hasRecord = hasEvidence || hasNotes || (total > 0 && done === total);
 
+
+  const isFirstGate = stage.gateId === 'REG-00';
+  const legalSourcesUnverified =
+    isFirstGate && (legalSources.length === 0 || legalSources.some((s) => s.verificationStatus !== 'VERIFIED'));
+
+
   // Priority order matches why the button is actually disabled, not just "is dirty".
   const lockDisabledReason = !stage.record
     ? 'This stage has never been saved. Make a change (check an item, add a note, or set applicability) and save a draft before you can lock it.'
@@ -229,6 +237,8 @@ const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
       ? 'Save your draft before locking.'
       : isSaving
         ? 'Saving in progress…'
+         : legalSourcesUnverified
+        ? `Legal source register is not fully verified (${legalSources.filter((s) => s.verificationStatus === 'VERIFIED').length}/${legalSources.length || 5} verified). Verify all entries on the Legal Sources & Standards page before locking this gate.`
         : naReasonMissing
           ? 'A reason is required when the gate is marked not applicable.'
           : checklistIncomplete
@@ -520,35 +530,6 @@ const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
             />
           </div>
 
-          {/* {editable && (
-            <footer className="flex flex-col-reverse gap-2 border-t border-border p-3 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                leftIcon={<RotateCcw className="size-3.5" />}
-                onClick={() => {
-                  setForm(initialForm);
-                  setReasonError(undefined);
-                }}
-                disabled={!isDirty || isSaving}
-                className="w-full sm:w-auto"
-              >
-                Reset
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                leftIcon={<Save className="size-3.5" />}
-                isLoading={isSaving}
-                loadingText="Saving…"
-                disabled={!isDirty}
-                className="w-full sm:w-auto"
-              >
-                Save draft
-              </Button>
-            </footer>
-          )} */}
 
           {(editable || canEdit) && (
             <footer className="flex flex-col gap-2 border-t border-border p-3">
@@ -612,6 +593,43 @@ const LifeCycleGate = ({ projectId, gateId, canEdit }: LifeCycleGateProps) => {
               <p className="text-xs text-muted">Not signed off yet.</p>
             )}
 
+
+
+            {stage?.gateId === "REG-00" && legalSources.length > 0 && (
+              <div className="flex flex-col gap-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                <h3 className="text-xs font-semibold text-heading">
+                  Legal source verification{" "}
+                  <span className="font-normal text-muted">
+                    ({legalSources.filter((s) => s.verificationStatus === "VERIFIED").length}/{legalSources.length})
+                  </span>
+                </h3>
+                <div className="flex flex-col gap-1.5">
+                  {legalSources.map((s) => (
+                    <button
+                      key={s._id}
+                      type="button"
+                      onClick={() => navigate(`/project-layout/${projectId}/legalsource`)}
+                      className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
+                    >
+                      <Scale
+                        className={`mt-0.5 size-3.5 shrink-0 ${s.verificationStatus === "VERIFIED" ? "text-success" : "text-danger"
+                          }`}
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5">
+                          {s.regCode && <span className="font-mono text-xs font-semibold text-heading">{s.regCode}</span>}
+                          <Badge size="sm" variant={s.verificationStatus === "VERIFIED" ? "success" : "danger"} role="presentation">
+                            {s.verificationStatus === "VERIFIED" ? "Verified" : "Unverified"}
+                          </Badge>
+                        </div>
+                        <p className="line-clamp-2 text-[11px] text-muted">{s.name}</p>
+                      </div>
+                      <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {blockers.length > 0 && (
               <div className="flex flex-col gap-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0">

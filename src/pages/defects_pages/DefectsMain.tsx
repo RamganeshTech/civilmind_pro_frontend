@@ -1,0 +1,2127 @@
+// // pages/defects/DefectMain.tsx
+// //
+// // Defect register: project picker -> filterable list -> detail side panel
+// // (full lifecycle timeline + proof gallery) -> raise-defect side panel.
+// //
+// // NOTE ON IMPORT PATHS
+// // ---------------------------------------------------------------------------
+// // This file was written outside your repo, so the import paths below are my
+// // best guess based on the files you pasted (useAuthData is imported from
+// // "../../hooks/useAuthData" in your defect hooks file, SideModal lives at
+// // "components/ui/SideModal.tsx", etc). Adjust the paths in this block to
+// // match where things actually live in your project — nothing else needs to
+// // change.
+// // ---------------------------------------------------------------------------
+// import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+// import {
+//     AlertTriangle,
+//     Calendar,
+//     Download,
+//     FileText,
+//     History,
+//     Loader2,
+//     MapPin,
+//     Plus,
+//     RotateCcw,
+//     Search,
+//     Trash2,
+//     User,
+//     Video,
+//     X,
+// } from "lucide-react";
+
+// import { cn } from "../../lib/cn";
+// import { useAuthData } from "../../hooks/useAuthData";
+
+// import {
+//     useGetDefects,
+//     useGetInactiveDefects,
+//     useGetDefectById,
+//     useCreateDefect,
+//     useUpdateDefectDetails,
+//     useUpdateDefectStatus,
+//     useUpdateDefectMedia,
+//     useSoftDeleteDefect,
+//     useRecoverDefect,
+//     type IDefect,
+//     type IDefectProof,
+//     type IDefectHistoryEntry,
+//     type DefectSeverity,
+//     type DefectStatus,
+//     type DefectPhotoStage,
+//     type DefectHistoryColor,
+//     type ICreateDefectInput,
+//     type IUpdateDefectDetailsInput,
+//     type IDefectMutationResult,
+//     type IDefectsListResult,
+// } from "../../api_service/defect_api/defectApi";
+// import { SearchSelect, type SelectOption } from "../../components/ui/SearchSelect";
+// import { Label } from "../../components/ui/Label";
+// import { ImageGallery } from "../../components/shared/ImageGallery";
+// import { Button } from "../../components/ui/Button";
+// import { toast } from "../../components/ui/toast/Toast";
+// import { SideModal } from "../../components/ui/SideModal";
+// import { Input } from "../../components/ui/Input";
+// import { useGetProjectsDropdown } from "../../api_service/project_api/projectApi";
+
+// // =============================================================================
+// // Small local types / constants
+// // =============================================================================
+
+// interface IProjectDropdownItem {
+//     _id: string;
+//     projectName: string;
+//     projectCode: string;
+// }
+
+// const SEVERITY_OPTIONS: SelectOption[] = [
+//     { label: "Critical", value: "Critical" },
+//     { label: "Major", value: "Major" },
+//     { label: "Minor", value: "Minor" },
+// ];
+
+// const STAGE_OPTIONS: SelectOption[] = [
+//     { label: "Foundation", value: "Foundation" },
+//     { label: "Plinth", value: "Plinth" },
+//     { label: "Ground Floor", value: "Ground Floor" },
+//     { label: "First Floor", value: "First Floor" },
+//     { label: "Terrace", value: "Terrace" },
+//     { label: "Plastering", value: "Plastering" },
+//     { label: "Flooring", value: "Flooring" },
+//     { label: "Electrical", value: "Electrical" },
+//     { label: "Plumbing", value: "Plumbing" },
+//     { label: "Finishing", value: "Finishing" },
+// ];
+
+
+// const STATUS_FILTERS: { label: string; value: DefectStatus | "all" }[] = [
+//     { label: "All", value: "all" },
+//     { label: "Open", value: "open" },
+//     { label: "In Progress", value: "inprogress" },
+//     { label: "Rectified", value: "rectified" },
+//     { label: "Closed", value: "closed" },
+// ];
+
+// const STATUS_ORDER: DefectStatus[] = ["open", "inprogress", "rectified", "closed"];
+// const STATUS_LABELS: Record<DefectStatus, string> = {
+//     open: "Open",
+//     inprogress: "In Progress",
+//     rectified: "Rectified",
+//     closed: "Closed",
+// };
+// const STATUS_BADGE_STYLES: Record<DefectStatus, string> = {
+//     open: "bg-red-500/10 text-red-600 border-red-500/20",
+//     inprogress: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+//     rectified: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+//     closed: "bg-green-500/10 text-green-600 border-green-500/20",
+// };
+// const SEVERITY_BADGE_STYLES: Record<DefectSeverity, string> = {
+//     Critical: "bg-red-500/10 text-red-600 border-red-500/20",
+//     Major: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+//     Minor: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+// };
+// const HISTORY_DOT_STYLES: Record<DefectHistoryColor, string> = {
+//     red: "bg-red-500 ring-red-500/15",
+//     amber: "bg-amber-500 ring-amber-500/15",
+//     purple: "bg-purple-500 ring-purple-500/15",
+//     green: "bg-green-500 ring-green-500/15",
+// };
+
+// const WRITE_ROLES = ["owner", "admin", "cto", "staff"];
+// const DELETE_ROLES = ["owner", "admin", "cto", "staff"];
+
+// // =============================================================================
+// // Helpers — the hooks' return types are typed as "shape A | shape B" because
+// // the controller payload isn't nailed down yet, so unwrap defensively.
+// // =============================================================================
+
+// function unwrapDefect(raw: IDefectMutationResult | IDefect | undefined): IDefect | undefined {
+//     if (!raw) return undefined;
+//     return (raw as IDefectMutationResult).defect ?? (raw as IDefect);
+// }
+
+// function unwrapDefectList(raw: IDefectsListResult | IDefect[] | undefined): IDefect[] {
+//     if (!raw) return [];
+//     return Array.isArray(raw) ? raw : raw.defects ?? [];
+// }
+
+// function formatDate(value: string | Date | null | undefined): string {
+//     if (!value) return "—";
+//     const d = new Date(value);
+//     if (Number.isNaN(d.getTime())) return "—";
+//     return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+// }
+
+// function formatDateTime(value: string | Date | null | undefined): string {
+//     if (!value) return "—";
+//     const d = new Date(value);
+//     if (Number.isNaN(d.getTime())) return "—";
+//     return d.toLocaleString(undefined, {
+//         day: "2-digit",
+//         month: "short",
+//         year: "numeric",
+//         hour: "2-digit",
+//         minute: "2-digit",
+//     });
+// }
+
+// function isOverdue(defect: IDefect): boolean {
+//     if (defect.status === "closed") return false;
+//     const due = new Date(defect.dueDate);
+//     if (Number.isNaN(due.getTime())) return false;
+//     return due.getTime() < Date.now();
+// }
+
+// // =============================================================================
+// // Shared bits of UI
+// // =============================================================================
+
+// function SeverityBadge({ severity }: { severity: DefectSeverity }) {
+//     return (
+//         <span
+//             className={cn(
+//                 "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+//                 SEVERITY_BADGE_STYLES[severity]
+//             )}
+//         >
+//             {severity}
+//         </span>
+//     );
+// }
+
+// function StatusBadge({ status }: { status: DefectStatus }) {
+//     return (
+//         <span
+//             className={cn(
+//                 "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+//                 STATUS_BADGE_STYLES[status]
+//             )}
+//         >
+//             {STATUS_LABELS[status]}
+//         </span>
+//     );
+// }
+
+// /** Compact 4-step progress indicator derived from the defect's current status. */
+// function DefectStageStepper({ status }: { status: DefectStatus }) {
+//     const currentIndex = STATUS_ORDER.indexOf(status);
+//     return (
+//         <div className="flex items-center">
+//             {STATUS_ORDER.map((step, i) => {
+//                 const done = i <= currentIndex;
+//                 const isLast = i === STATUS_ORDER.length - 1;
+//                 return (
+//                     <div key={step} className={cn("flex items-center", !isLast && "flex-1")}>
+//                         <div className="flex flex-col items-center gap-1">
+//                             <div
+//                                 className={cn(
+//                                     "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+//                                     done ? "bg-primary text-white" : "bg-surface-hover text-muted border border-border"
+//                                 )}
+//                             >
+//                                 {i + 1}
+//                             </div>
+//                             <span className={cn("text-[10px] font-medium leading-none", done ? "text-heading" : "text-muted")}>
+//                                 {STATUS_LABELS[step]}
+//                             </span>
+//                         </div>
+//                         {!isLast && (
+//                             <div className={cn("mx-1.5 mb-4 h-px flex-1", i < currentIndex ? "bg-primary" : "bg-border")} />
+//                         )}
+//                     </div>
+//                 );
+//             })}
+//         </div>
+//     );
+// }
+
+// /** Chronological, color-coded log of every lifecycle action on the defect. */
+// function DefectTimeline({ history }: { history: IDefectHistoryEntry[] }) {
+//     if (!history || history.length === 0) {
+//         return <p className="text-xs text-muted">No activity recorded yet.</p>;
+//     }
+
+//     const sorted = [...history].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+//     return (
+//         <ol className="flex flex-col">
+//             {sorted.map((entry, idx) => {
+//                 const isLast = idx === sorted.length - 1;
+//                 return (
+//                     <li key={entry._id ?? idx} className="relative flex gap-3 pb-4 last:pb-0">
+//                         {!isLast && <span className="absolute left-[5px] top-3 h-full w-px bg-border" aria-hidden="true" />}
+//                         <span
+//                             className={cn("relative z-10 mt-1 size-[11px] shrink-0 rounded-full ring-4", HISTORY_DOT_STYLES[entry.color])}
+//                             aria-hidden="true"
+//                         />
+//                         <div className="min-w-0 flex-1">
+//                             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+//                                 <p className="text-sm font-medium text-heading">{entry.action}</p>
+//                                 <time className="shrink-0 text-[11px] text-muted">{formatDateTime(entry.date)}</time>
+//                             </div>
+//                             <p className="text-xs text-muted">{entry.by?.actorName ?? "System"}</p>
+//                         </div>
+//                     </li>
+//                 );
+//             })}
+//         </ol>
+//     );
+// }
+
+// /**
+//  * Groups a stage's (before/after) proofs by file type.
+//  * Images -> ImageGallery. PDFs -> custom row list. Videos -> count placeholder.
+//  *
+//  * TODO: wire up real per-proof deletion once a delete-defect-evidence hook
+//  * exists on the backend/frontend. Until then `editable` only gates the
+//  * upload control below this component, not deletion.
+//  */
+// function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectProof[] }) {
+//     const images = proofs.filter((p) => p.type === "image");
+//     const pdfs = proofs.filter((p) => p.type === "pdf");
+//     const videoCount = proofs.filter((p) => p.type === "video").length;
+//     const others = proofs.filter((p) => !["image", "pdf", "video"].includes(p.type));
+
+//     if (proofs.length === 0) {
+//         return (
+//             <div className="flex flex-col gap-1.5">
+//                 <Label className="text-[11px] font-medium text-muted">{title}</Label>
+//                 <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted">
+//                     No {title.toLowerCase()} yet.
+//                 </p>
+//             </div>
+//         );
+//     }
+
+//     return (
+//         <div className="flex flex-col gap-3">
+//             {images.length > 0 && (
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label className="text-[11px] font-medium text-muted">{title} — Images</Label>
+//                     <ImageGallery images={images} heightClass="h-16 sm:h-20" widthClass="w-16 sm:w-20" />
+//                 </div>
+//             )}
+
+//             {pdfs.length > 0 && (
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label className="text-[11px] font-medium text-muted">{title} — Documents (PDF)</Label>
+//                     <div className="flex flex-col gap-1.5">
+//                         {pdfs.map((p) => (
+//                             <div
+//                                 key={p._id}
+//                                 className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5"
+//                             >
+//                                 <div className="flex min-w-0 items-center gap-1.5">
+//                                     <FileText className="size-4 shrink-0 text-danger" />
+//                                     <p className="truncate text-xs font-medium text-heading">{p.originalName ?? "PDF Document"}</p>
+//                                 </div>
+//                                 <a href={p.url} target="_blank" rel="noopener noreferrer" className="shrink-0">
+//                                     <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+//                                         Open
+//                                     </Button>
+//                                 </a>
+//                             </div>
+//                         ))}
+//                     </div>
+//                 </div>
+//             )}
+
+//             {videoCount > 0 && (
+//                 <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-xs text-muted">
+//                     <Video className="size-4 shrink-0" />
+//                     {`${videoCount} video(s) attached — viewer coming soon`}
+//                 </div>
+//             )}
+
+//             {others.length > 0 && (
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label className="text-[11px] font-medium text-muted">{title} — Other files</Label>
+//                     <div className="flex flex-col gap-1.5">
+//                         {others.map((p) => (
+//                             <a
+//                                 key={p._id}
+//                                 href={p.url}
+//                                 target="_blank"
+//                                 rel="noopener noreferrer"
+//                                 className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs text-heading hover:bg-surface-hover"
+//                             >
+//                                 <span className="truncate">{p.originalName ?? "Attachment"}</span>
+//                                 <Download className="size-3.5 shrink-0 text-muted" />
+//                             </a>
+//                         ))}
+//                     </div>
+//                 </div>
+//             )}
+//         </div>
+//     );
+// }
+
+// // =============================================================================
+// // Create Defect — side modal with a form
+// // =============================================================================
+
+// interface CreateDefectModalProps {
+//     isOpen: boolean;
+//     onClose: () => void;
+//     projectId?: string;
+// }
+
+// interface CreateDefectFormState {
+//     stage: string;
+//     location: string;
+//     description: string;
+//     govtCode: string;
+//     severity: DefectSeverity | "";
+//     assignedToName: string;
+//     dueDate: string;
+// }
+
+// const EMPTY_CREATE_FORM: CreateDefectFormState = {
+//     stage: "",
+//     location: "",
+//     description: "",
+//     govtCode: "",
+//     severity: "",
+//     assignedToName: "",
+//     dueDate: "",
+// };
+
+// function CreateDefectModal({ isOpen, onClose, projectId }: CreateDefectModalProps) {
+//     const createMutation = useCreateDefect(projectId);
+//     const [form, setForm] = useState<CreateDefectFormState>(EMPTY_CREATE_FORM);
+//     const [files, setFiles] = useState<File[]>([]);
+
+//     const resetAndClose = () => {
+//         setForm(EMPTY_CREATE_FORM);
+//         setFiles([]);
+//         onClose();
+//     };
+
+//     const handleFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
+//         if (!e.target.files) return;
+//         setFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
+//         e.target.value = "";
+//     };
+
+//     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+//         e.preventDefault();
+//         if (!projectId) {
+//             toast.error("Select a project first");
+//             return;
+//         }
+//         if (!form.severity) {
+//             toast.error("Severity is required");
+//             return;
+//         }
+//         if (!form.assignedToName.trim()) {
+//             toast.error("Assigned to is required");
+//             return;
+//         }
+
+//         const payload: ICreateDefectInput = {
+//             stage: form.stage || undefined,
+//             location: form.location || undefined,
+//             description: form.description || undefined,
+//             govtCode: form.govtCode || undefined,
+//             severity: form.severity,
+//             assignedToName: form.assignedToName.trim(),
+//             dueDate: form.dueDate || undefined,
+//             files,
+//         };
+
+//         try {
+//             await createMutation.mutateAsync(payload);
+//             toast.success("Defect raised successfully");
+//             resetAndClose();
+//         } catch (err: any) {
+//             toast.error(err.message || "Failed to raise defect");
+//         }
+//     };
+
+//     return (
+//         <SideModal isOpen={isOpen} onClose={resetAndClose} title="Raise Defect">
+//             <form onSubmit={handleSubmit} className="flex h-full flex-col gap-4">
+//                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+//                     <div className="flex flex-col gap-1.5">
+//                         <Label>Stage</Label>
+//                         <SearchSelect
+//                             options={STAGE_OPTIONS}
+//                             value={form.stage || null}
+//                             onChange={(opt) => setForm((f) => ({ ...f, stage: String(opt.value) }))}
+//                             onClear={() => setForm((f) => ({ ...f, stage: "" }))}
+//                             placeholder="Select stage"
+//                         />
+//                     </div>
+//                     <div className="flex flex-col gap-1.5">
+//                         <Label>Location</Label>
+//                         <Input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="e.g. Block B, Floor 3" />
+//                     </div>
+//                 </div>
+
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label required>Severity</Label>
+//                     <SearchSelect
+//                         options={SEVERITY_OPTIONS}
+//                         value={form.severity || null}
+//                         onChange={(opt) => setForm((f) => ({ ...f, severity: opt.value as DefectSeverity }))}
+//                         placeholder="Select severity"
+//                         isClearable={false}
+//                     />
+//                 </div>
+
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label>Description</Label>
+//                     <textarea
+//                         value={form.description}
+//                         onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+//                         rows={3}
+//                         placeholder="What's wrong, and where exactly"
+//                         className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+//                     />
+//                 </div>
+
+//                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+//                     <div className="flex flex-col gap-1.5">
+//                         <Label>Govt. code</Label>
+//                         <Input value={form.govtCode} onChange={(e) => setForm((f) => ({ ...f, govtCode: e.target.value }))} placeholder="Optional reference code" />
+//                     </div>
+//                     <div className="flex flex-col gap-1.5">
+//                         <Label>Due date</Label>
+//                         <Input type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} />
+//                     </div>
+//                 </div>
+
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label required>Assigned to</Label>
+//                     <Input
+//                         value={form.assignedToName}
+//                         onChange={(e) => setForm((f) => ({ ...f, assignedToName: e.target.value }))}
+//                         placeholder="Name of the responsible person"
+//                     />
+//                 </div>
+
+//                 <div className="flex flex-col gap-1.5">
+//                     <Label>Before photos / documents</Label>
+//                     <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-xs text-muted hover:bg-surface-hover">
+//                         <Plus className="size-4" />
+//                         Attach files
+//                         <input type="file" multiple className="hidden" onChange={handleFilesPicked} accept="image/*,video/*,.pdf" />
+//                     </label>
+//                     {files.length > 0 && (
+//                         <ul className="flex flex-col gap-1">
+//                             {files.map((f, i) => (
+//                                 <li key={`${f.name}-${i}`} className="flex items-center justify-between rounded-md border border-border px-2 py-1 text-xs text-body">
+//                                     <span className="truncate">{f.name}</span>
+//                                     <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 text-muted hover:text-danger">
+//                                         <X className="size-3.5" />
+//                                     </button>
+//                                 </li>
+//                             ))}
+//                         </ul>
+//                     )}
+//                 </div>
+
+//                 <div className="mt-auto flex items-center justify-end gap-2 border-t border-border pt-3">
+//                     <Button type="button" variant="outline" onClick={resetAndClose}>
+//                         Cancel
+//                     </Button>
+//                     <Button type="submit" isLoading={createMutation.isPending}>
+//                         Raise Defect
+//                     </Button>
+//                 </div>
+//             </form>
+//         </SideModal>
+//     );
+// }
+
+// // =============================================================================
+// // Defect Detail — side modal, fetched via useGetDefectById
+// // =============================================================================
+
+// interface DefectDetailModalProps {
+//     isOpen: boolean;
+//     onClose: () => void;
+//     projectId?: string;
+//     defectId?: string;
+//     canWrite: boolean;
+//     canDelete: boolean;
+// }
+
+// function DefectDetailModal({ isOpen, onClose, projectId, defectId, canWrite, canDelete }: DefectDetailModalProps) {
+//     const { data, isLoading } = useGetDefectById(projectId, defectId);
+//     const defect = unwrapDefect(data);
+
+//     const updateStatusMutation = useUpdateDefectStatus(projectId);
+//     const updateMediaMutation = useUpdateDefectMedia(projectId);
+//     const softDeleteMutation = useSoftDeleteDefect(projectId);
+
+//     const handleStatusChange = async (status: DefectStatus) => {
+//         if (!defectId) return;
+//         if (status === "closed" && (defect?.media.after.length ?? 0) === 0) {
+//             toast.error("An after photo is required before this defect can be closed");
+//             return;
+//         }
+//         try {
+//             await updateStatusMutation.mutateAsync({ defectId, status });
+//             toast.success(`Defect marked as ${STATUS_LABELS[status]}`);
+//         } catch (err: any) {
+//             toast.error(err.message || "Failed to update status");
+//         }
+//     };
+
+//     const handleUploadMedia = async (stage: DefectPhotoStage, e: ChangeEvent<HTMLInputElement>) => {
+//         if (!defectId || !e.target.files || e.target.files.length === 0) return;
+//         const files = Array.from(e.target.files);
+//         e.target.value = "";
+//         try {
+//             await updateMediaMutation.mutateAsync({ defectId, payload: { mediaStage: stage, files } });
+//             toast.success(`${stage === "before" ? "Before" : "After"} proof uploaded`);
+//         } catch (err: any) {
+//             toast.error(err.message || "Failed to upload proof");
+//         }
+//     };
+
+//     const handleSoftDelete = async () => {
+//         if (!defectId) return;
+//         if (!window.confirm("Move this defect to the recycle bin?")) return;
+//         try {
+//             await softDeleteMutation.mutateAsync(defectId);
+//             toast.success("Defect deleted");
+//             onClose();
+//         } catch (err: any) {
+//             toast.error(err.message || "Failed to delete defect");
+//         }
+//     };
+
+//     const nextStatus: DefectStatus | null = defect ? STATUS_ORDER[STATUS_ORDER.indexOf(defect.status) + 1] ?? null : null;
+
+//     return (
+//         <SideModal
+//             isOpen={isOpen}
+//             onClose={onClose}
+//             title={defect ? defect.defectNo : "Defect"}
+//             width="w-full sm:w-[480px] md:w-[560px]"
+//             actions={
+//                 defect && canDelete ? (
+//                     <Button
+//                         type="button"
+//                         variant="outline"
+//                         size="sm"
+//                         className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+//                         leftIcon={<Trash2 className="size-3.5" />}
+//                         isLoading={softDeleteMutation.isPending}
+//                         onClick={() => void handleSoftDelete()}
+//                     >
+//                         Delete
+//                     </Button>
+//                 ) : undefined
+//             }
+//         >
+//             {isLoading && (
+//                 <div className="flex h-full items-center justify-center text-muted">
+//                     <Loader2 className="size-5 animate-spin" />
+//                 </div>
+//             )}
+
+//             {!isLoading && !defect && (
+//                 <p className="text-sm text-muted">Defect not found.</p>
+//             )}
+
+//             {!isLoading && defect && (
+//                 <div className="flex flex-col gap-5">
+//                     {/* Header */}
+//                     <div className="flex flex-col gap-2">
+//                         <div className="flex flex-wrap items-center gap-2">
+//                             <SeverityBadge severity={defect.severity} />
+//                             <StatusBadge status={defect.status} />
+//                             {isOverdue(defect) && (
+//                                 <span className="inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600">
+//                                     <AlertTriangle className="size-3" /> Overdue
+//                                 </span>
+//                             )}
+//                         </div>
+//                         <DefectStageStepper status={defect.status} />
+//                     </div>
+
+//                     {/* Meta grid */}
+//                     <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-md border border-border p-2.5 text-xs">
+//                         <div className="flex items-center gap-1.5 text-muted">
+//                             <MapPin className="size-3.5 shrink-0" /> Location
+//                         </div>
+//                         <div className="truncate text-heading">{defect.location ?? "—"}</div>
+
+//                         <div className="flex items-center gap-1.5 text-muted">Stage</div>
+//                         <div className="truncate text-heading">{defect.stage ?? "—"}</div>
+
+//                         <div className="flex items-center gap-1.5 text-muted">Govt. code</div>
+//                         <div className="truncate text-heading">{defect.govtCode ?? "—"}</div>
+
+//                         <div className="flex items-center gap-1.5 text-muted">
+//                             <User className="size-3.5 shrink-0" /> Assigned to
+//                         </div>
+//                         <div className="truncate text-heading">{defect.assignedTo?.name ?? "—"}</div>
+
+//                         <div className="flex items-center gap-1.5 text-muted">
+//                             <Calendar className="size-3.5 shrink-0" /> Due date
+//                         </div>
+//                         <div className={cn("truncate", isOverdue(defect) ? "font-medium text-danger" : "text-heading")}>
+//                             {formatDate(defect.dueDate)}
+//                         </div>
+
+//                         <div className="flex items-center gap-1.5 text-muted">Raised on</div>
+//                         <div className="truncate text-heading">{formatDate(defect.raisedOn)}</div>
+
+//                         {defect.closedOn && (
+//                             <>
+//                                 <div className="flex items-center gap-1.5 text-muted">Closed on</div>
+//                                 <div className="truncate text-heading">{formatDate(defect.closedOn)}</div>
+//                             </>
+//                         )}
+//                     </div>
+
+//                     {defect.description && (
+//                         <div className="flex flex-col gap-1">
+//                             <Label className="text-[11px] font-medium text-muted">Description</Label>
+//                             <p className="text-sm leading-relaxed text-body">{defect.description}</p>
+//                         </div>
+//                     )}
+
+//                     {/* Status actions */}
+//                     {canWrite && defect.status !== "closed" && (
+//                         <div className="flex flex-col gap-1.5">
+//                             <Label className="text-[11px] font-medium text-muted">Move to next stage</Label>
+//                             <div className="flex flex-wrap gap-2">
+//                                 {nextStatus && (
+//                                     <Button
+//                                         type="button"
+//                                         size="sm"
+//                                         isLoading={updateStatusMutation.isPending}
+//                                         onClick={() => void handleStatusChange(nextStatus)}
+//                                     >
+//                                         Mark as {STATUS_LABELS[nextStatus]}
+//                                     </Button>
+//                                 )}
+//                                 {defect.status !== "open" && (
+//                                     <Button
+//                                         type="button"
+//                                         size="sm"
+//                                         variant="outline"
+//                                         isLoading={updateStatusMutation.isPending}
+//                                         onClick={() => void handleStatusChange("open")}
+//                                     >
+//                                         Reopen
+//                                     </Button>
+//                                 )}
+//                             </div>
+//                         </div>
+//                     )}
+
+//                     {/* Media */}
+//                     <div className="flex flex-col gap-4 border-t border-border pt-4">
+//                         <div className="flex flex-col gap-2">
+//                             <div className="flex items-center justify-between">
+//                                 <Label className="text-[11px] font-medium text-muted">Before proof</Label>
+//                                 {canWrite && (
+//                                     <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+//                                         <Plus className="size-3" /> Add
+//                                         <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("before", e)} />
+//                                     </label>
+//                                 )}
+//                             </div>
+//                             <DefectMediaGroup title="Before" proofs={defect.media.before} />
+//                         </div>
+
+//                         <div className="flex flex-col gap-2">
+//                             <div className="flex items-center justify-between">
+//                                 <Label className="text-[11px] font-medium text-muted">After proof</Label>
+//                                 {canWrite && (
+//                                     <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+//                                         <Plus className="size-3" /> Add
+//                                         <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("after", e)} />
+//                                     </label>
+//                                 )}
+//                             </div>
+//                             <DefectMediaGroup title="After" proofs={defect.media.after} />
+//                         </div>
+//                     </div>
+
+//                     {/* Timeline */}
+//                     <div className="flex flex-col gap-2 border-t border-border pt-4">
+//                         <Label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+//                             <History className="size-3.5" /> Timeline
+//                         </Label>
+//                         <DefectTimeline history={defect.history} />
+//                     </div>
+//                 </div>
+//             )}
+//         </SideModal>
+//     );
+// }
+
+// // =============================================================================
+// // Main page
+// // =============================================================================
+
+// export default function DefectMain() {
+//     const { currentRole } = useAuthData();
+//     const canWrite = !!currentRole && WRITE_ROLES.includes(currentRole);
+//     const canDelete = !!currentRole && DELETE_ROLES.includes(currentRole);
+
+//     const [project, setProject] = useState<SelectOption | null>(null);
+//     const projectId = project ? String(project.value) : undefined;
+
+//     const [statusFilter, setStatusFilter] = useState<DefectStatus | "all">("all");
+//     const [severityFilter, setSeverityFilter] = useState<DefectSeverity | "all">("all");
+//     const [search, setSearch] = useState("");
+//     const [showInactive, setShowInactive] = useState(false);
+
+//     const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
+//     const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+//     const { data: projectsData, isLoading: isLoadingProjects } = useGetProjectsDropdown();
+//     const projectOptions: SelectOption[] = useMemo(
+//         () =>
+//             ((projectsData?.projects ?? []) as IProjectDropdownItem[]).map((p) => ({
+//                 label: `${p.projectName} (${p.projectCode})`,
+//                 value: p._id,
+//             })),
+//         [projectsData]
+//     );
+
+//     const { data: defectsData, isLoading: isLoadingDefects, isFetching } = useGetDefects(projectId, {
+//         status: statusFilter !== "all" ? statusFilter : undefined,
+//         severity: severityFilter !== "all" ? severityFilter : undefined,
+//     });
+//     const { data: inactiveData, isLoading: isLoadingInactive } = useGetInactiveDefects(projectId);
+//     const recoverMutation = useRecoverDefect(projectId);
+
+//     const defects = useMemo(() => {
+//         const list = unwrapDefectList(showInactive ? inactiveData : defectsData);
+//         if (!search.trim()) return list;
+//         const q = search.trim().toLowerCase();
+//         return list.filter(
+//             (d) =>
+//                 d.defectNo?.toLowerCase().includes(q) ||
+//                 d.location?.toLowerCase().includes(q) ||
+//                 d.description?.toLowerCase().includes(q) ||
+//                 d.assignedTo?.name?.toLowerCase().includes(q)
+//         );
+//     }, [defectsData, inactiveData, showInactive, search]);
+
+//     const counts = useMemo(() => {
+//         const base = unwrapDefectList(defectsData);
+//         return {
+//             open: base.filter((d) => d.status === "open").length,
+//             inprogress: base.filter((d) => d.status === "inprogress").length,
+//             rectified: base.filter((d) => d.status === "rectified").length,
+//             closed: base.filter((d) => d.status === "closed").length,
+//         };
+//     }, [defectsData]);
+
+//     const handleRecover = async (defectId: string) => {
+//         try {
+//             await recoverMutation.mutateAsync(defectId);
+//             toast.success("Defect recovered");
+//         } catch (err: any) {
+//             toast.error(err.message || "Failed to recover defect");
+//         }
+//     };
+
+//     return (
+//         <div className="flex flex-col gap-4">
+//             {/* Top bar */}
+//             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+//                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+//                     <div className="w-full sm:w-64">
+//                         <SearchSelect
+//                             label="Project"
+//                             options={projectOptions}
+//                             value={project?.value ?? null}
+//                             onChange={(opt) => {
+//                                 setProject(opt);
+//                                 setSelectedDefectId(null);
+//                             }}
+//                             onClear={() => setProject(null)}
+//                             placeholder={isLoadingProjects ? "Loading projects..." : "Select a project"}
+//                             disabled={isLoadingProjects}
+//                             emptyMessage="No projects found"
+//                         />
+//                     </div>
+
+//                     <div className="w-full sm:w-56">
+//                         <Label className="text-[11px] font-medium text-muted">Search</Label>
+//                         <div className="relative">
+//                             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+//                             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Defect no., location..." className="pl-8" />
+//                         </div>
+//                     </div>
+//                 </div>
+
+//                 {canWrite && (
+//                     <Button type="button" leftIcon={<Plus className="size-4" />} onClick={() => setIsCreateOpen(true)} disabled={!projectId}>
+//                         Raise Defect
+//                     </Button>
+//                 )}
+//             </div>
+
+//             {!projectId && (
+//                 <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted">
+//                     Select a project above to view its defects.
+//                 </div>
+//             )}
+
+//             {projectId && (
+//                 <>
+//                     {/* Stat row */}
+//                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+//                         {(
+//                             [
+//                                 ["open", "Open"],
+//                                 ["inprogress", "In Progress"],
+//                                 ["rectified", "Rectified"],
+//                                 ["closed", "Closed"],
+//                             ] as [DefectStatus, string][]
+//                         ).map(([key, label]) => (
+//                             <button
+//                                 key={key}
+//                                 type="button"
+//                                 onClick={() => setStatusFilter((prev) => (prev === key ? "all" : key))}
+//                                 className={cn(
+//                                     "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition-colors",
+//                                     statusFilter === key ? "border-primary bg-primary/5" : "border-border hover:bg-surface-hover"
+//                                 )}
+//                             >
+//                                 <span className="text-lg font-semibold text-heading">{counts[key]}</span>
+//                                 <span className="text-[11px] text-muted">{label}</span>
+//                             </button>
+//                         ))}
+//                     </div>
+
+//                     {/* Filters */}
+//                     <div className="flex flex-wrap items-center gap-2">
+//                         {STATUS_FILTERS.map((f) => (
+//                             <button
+//                                 key={f.value}
+//                                 type="button"
+//                                 onClick={() => setStatusFilter(f.value)}
+//                                 className={cn(
+//                                     "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+//                                     statusFilter === f.value ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
+//                                 )}
+//                             >
+//                                 {f.label}
+//                             </button>
+//                         ))}
+//                         <span className="mx-1 h-4 w-px bg-border" />
+//                         {(["all", "Critical", "Major", "Minor"] as const).map((s) => (
+//                             <button
+//                                 key={s}
+//                                 type="button"
+//                                 onClick={() => setSeverityFilter(s as DefectSeverity | "all")}
+//                                 className={cn(
+//                                     "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+//                                     severityFilter === s ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
+//                                 )}
+//                             >
+//                                 {s === "all" ? "All severities" : s}
+//                             </button>
+//                         ))}
+//                         <span className="mx-1 h-4 w-px bg-border" />
+//                         <button
+//                             type="button"
+//                             onClick={() => setShowInactive((v) => !v)}
+//                             className={cn(
+//                                 "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+//                                 showInactive ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
+//                             )}
+//                         >
+//                             Recycle bin
+//                         </button>
+//                     </div>
+
+//                     {/* List */}
+//                     {(isLoadingDefects || isLoadingInactive) && (
+//                         <div className="flex items-center justify-center py-10 text-muted">
+//                             <Loader2 className="size-5 animate-spin" />
+//                         </div>
+//                     )}
+
+//                     {!isLoadingDefects && !isLoadingInactive && defects.length === 0 && (
+//                         <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted">
+//                             {showInactive ? "Recycle bin is empty." : "No defects match the current filters."}
+//                         </div>
+//                     )}
+
+//                     {!isLoadingDefects && !isLoadingInactive && defects.length > 0 && (
+//                         <>
+//                             {/* Desktop table */}
+//                             <div className="hidden overflow-hidden rounded-md border border-border sm:block">
+//                                 <table className="w-full text-sm">
+//                                     <thead>
+//                                         <tr className="border-b border-border bg-surface-hover text-left text-[11px] uppercase tracking-wide text-muted">
+//                                             <th className="px-3 py-2 font-medium">Defect No.</th>
+//                                             <th className="px-3 py-2 font-medium">Location</th>
+//                                             <th className="px-3 py-2 font-medium">Severity</th>
+//                                             <th className="px-3 py-2 font-medium">Status</th>
+//                                             <th className="px-3 py-2 font-medium">Assigned to</th>
+//                                             <th className="px-3 py-2 font-medium">Due date</th>
+//                                             {showInactive && <th className="px-3 py-2 font-medium text-right">Action</th>}
+//                                         </tr>
+//                                     </thead>
+//                                     <tbody>
+//                                         {defects.map((d) => (
+//                                             <tr
+//                                                 key={d._id}
+//                                                 onClick={() => !showInactive && setSelectedDefectId(d._id)}
+//                                                 className={cn("border-b border-border last:border-0", !showInactive && "cursor-pointer hover:bg-surface-hover")}
+//                                             >
+//                                                 <td className="px-3 py-2 font-medium text-heading">{d.defectNo}</td>
+//                                                 <td className="max-w-[160px] truncate px-3 py-2 text-body">{d.location ?? "—"}</td>
+//                                                 <td className="px-3 py-2">
+//                                                     <SeverityBadge severity={d.severity} />
+//                                                 </td>
+//                                                 <td className="px-3 py-2">
+//                                                     <StatusBadge status={d.status} />
+//                                                 </td>
+//                                                 <td className="px-3 py-2 text-body">{d.assignedTo?.name ?? "—"}</td>
+//                                                 <td className={cn("px-3 py-2", isOverdue(d) ? "font-medium text-danger" : "text-body")}>{formatDate(d.dueDate)}</td>
+//                                                 {showInactive && (
+//                                                     <td className="px-3 py-2 text-right">
+//                                                         <Button
+//                                                             type="button"
+//                                                             size="sm"
+//                                                             variant="outline"
+//                                                             leftIcon={<RotateCcw className="size-3.5" />}
+//                                                             className="h-7 px-2 text-xs"
+//                                                             isLoading={recoverMutation.isPending}
+//                                                             onClick={(e) => {
+//                                                                 e.stopPropagation();
+//                                                                 void handleRecover(d._id);
+//                                                             }}
+//                                                         >
+//                                                             Recover
+//                                                         </Button>
+//                                                     </td>
+//                                                 )}
+//                                             </tr>
+//                                         ))}
+//                                     </tbody>
+//                                 </table>
+//                             </div>
+
+//                             {/* Mobile cards */}
+//                             <div className="flex flex-col gap-2 sm:hidden">
+//                                 {defects.map((d) => (
+//                                     <div
+//                                         key={d._id}
+//                                         onClick={() => !showInactive && setSelectedDefectId(d._id)}
+//                                         className={cn("flex flex-col gap-1.5 rounded-md border border-border p-3", !showInactive && "active:bg-surface-hover")}
+//                                     >
+//                                         <div className="flex items-center justify-between gap-2">
+//                                             <span className="text-sm font-medium text-heading">{d.defectNo}</span>
+//                                             <StatusBadge status={d.status} />
+//                                         </div>
+//                                         <p className="truncate text-xs text-body">{d.location ?? "—"}</p>
+//                                         <div className="flex items-center justify-between gap-2">
+//                                             <SeverityBadge severity={d.severity} />
+//                                             <span className={cn("text-[11px]", isOverdue(d) ? "font-medium text-danger" : "text-muted")}>
+//                                                 Due {formatDate(d.dueDate)}
+//                                             </span>
+//                                         </div>
+//                                         {showInactive && (
+//                                             <Button
+//                                                 type="button"
+//                                                 size="sm"
+//                                                 variant="outline"
+//                                                 leftIcon={<RotateCcw className="size-3.5" />}
+//                                                 className="mt-1 h-7 self-start px-2 text-xs"
+//                                                 isLoading={recoverMutation.isPending}
+//                                                 onClick={(e) => {
+//                                                     e.stopPropagation();
+//                                                     void handleRecover(d._id);
+//                                                 }}
+//                                             >
+//                                                 Recover
+//                                             </Button>
+//                                         )}
+//                                     </div>
+//                                 ))}
+//                             </div>
+//                         </>
+//                     )}
+//                     {isFetching && !isLoadingDefects && <p className="text-right text-[11px] text-muted">Refreshing…</p>}
+//                 </>
+//             )}
+
+//             <CreateDefectModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} projectId={projectId} />
+
+//             <DefectDetailModal
+//                 isOpen={!!selectedDefectId}
+//                 onClose={() => setSelectedDefectId(null)}
+//                 projectId={projectId}
+//                 defectId={selectedDefectId ?? undefined}
+//                 canWrite={canWrite}
+//                 canDelete={canDelete}
+//             />
+//         </div>
+//     );
+// }
+
+
+// pages/defects/DefectMain.tsx
+//
+// Defect register: project picker -> filterable list -> detail side panel
+// (full lifecycle timeline + proof gallery) -> raise-defect side panel.
+//
+// NOTE ON IMPORT PATHS
+// ---------------------------------------------------------------------------
+// This file was written outside your repo, so the import paths below are my
+// best guess based on the files you pasted (useAuthData is imported from
+// "../../hooks/useAuthData" in your defect hooks file, SideModal lives at
+// "components/ui/SideModal.tsx", etc). Adjust the paths in this block to
+// match where things actually live in your project — nothing else needs to
+// change.
+// ---------------------------------------------------------------------------
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+    AlertTriangle,
+    Calendar,
+    Download,
+    FileText,
+    History,
+    Loader2,
+    MapPin,
+    Plus,
+    RotateCcw,
+    Search,
+    Trash2,
+    User,
+    Video,
+    X,
+} from "lucide-react";
+
+import { cn } from "../../lib/cn";
+import { useAuthData } from "../../hooks/useAuthData";
+
+import {
+    useGetDefects,
+    useGetInactiveDefects,
+    useGetDefectById,
+    useCreateDefect,
+    useUpdateDefectDetails,
+    useUpdateDefectStatus,
+    useUpdateDefectMedia,
+    useSoftDeleteDefect,
+    useRecoverDefect,
+    type IDefect,
+    type IDefectProof,
+    type IDefectHistoryEntry,
+    type DefectSeverity,
+    type DefectStatus,
+    type DefectPhotoStage,
+    type DefectHistoryColor,
+    type ICreateDefectInput,
+    type IUpdateDefectDetailsInput,
+    type IDefectMutationResult,
+    type IDefectsListResult,
+} from "../../api_service/defect_api/defectApi";
+import { SearchSelect, type SelectOption } from "../../components/ui/SearchSelect";
+import { Label } from "../../components/ui/Label";
+import { ImageGallery, type IFileUpload } from "../../components/shared/ImageGallery";
+import { Button } from "../../components/ui/Button";
+import { toast } from "../../components/ui/toast/Toast";
+import { SideModal } from "../../components/ui/SideModal";
+import { Input } from "../../components/ui/Input";
+import { useGetProjectsDropdown } from "../../api_service/project_api/projectApi";
+
+
+// =============================================================================
+// Small local types / constants
+// =============================================================================
+
+interface IProjectDropdownItem {
+  _id: string;
+  projectName: string;
+  projectCode: string;
+}
+
+const SEVERITY_OPTIONS: SelectOption[] = [
+  { label: "Critical", value: "Critical" },
+  { label: "Major", value: "Major" },
+  { label: "Minor", value: "Minor" },
+];
+
+const STATUS_FILTERS: { label: string; value: DefectStatus | "all" }[] = [
+  { label: "All", value: "all" },
+  { label: "Open", value: "open" },
+  { label: "In Progress", value: "inprogress" },
+  { label: "Rectified", value: "rectified" },
+  { label: "Closed", value: "closed" },
+];
+
+const STATUS_ORDER: DefectStatus[] = ["open", "inprogress", "rectified", "closed"];
+const STATUS_LABELS: Record<DefectStatus, string> = {
+  open: "Open",
+  inprogress: "In Progress",
+  rectified: "Rectified",
+  closed: "Closed",
+};
+const STATUS_BADGE_STYLES: Record<DefectStatus, string> = {
+  open: "bg-red-500/10 text-red-600 border-red-500/20",
+  inprogress: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  rectified: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  closed: "bg-green-500/10 text-green-600 border-green-500/20",
+};
+const SEVERITY_BADGE_STYLES: Record<DefectSeverity, string> = {
+  Critical: "bg-red-500/10 text-red-600 border-red-500/20",
+  Major: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  Minor: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+};
+const HISTORY_DOT_STYLES: Record<DefectHistoryColor, string> = {
+  red: "bg-red-500 ring-red-500/15",
+  amber: "bg-amber-500 ring-amber-500/15",
+  purple: "bg-purple-500 ring-purple-500/15",
+  green: "bg-green-500 ring-green-500/15",
+};
+
+const WRITE_ROLES = ["owner", "admin", "cto", "staff"];
+const DELETE_ROLES = ["owner", "admin", "cto", "staff"];
+
+// =============================================================================
+// Helpers — the hooks' return types are typed as "shape A | shape B" because
+// the controller payload isn't nailed down yet, so unwrap defensively.
+// =============================================================================
+
+function unwrapDefect(raw: IDefectMutationResult | IDefect | undefined): IDefect | undefined {
+  if (!raw) return undefined;
+  return (raw as IDefectMutationResult).defect ?? (raw as IDefect);
+}
+
+function unwrapDefectList(raw: IDefectsListResult | IDefect[] | undefined): IDefect[] {
+  if (!raw) return [];
+  return Array.isArray(raw) ? raw : raw.defects ?? [];
+}
+
+function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function isOverdue(defect: IDefect): boolean {
+  if (defect.status === "closed") return false;
+  const due = new Date(defect.dueDate);
+  if (Number.isNaN(due.getTime())) return false;
+  return due.getTime() < Date.now();
+}
+
+// =============================================================================
+// Shared bits of UI
+// =============================================================================
+
+function SeverityBadge({ severity }: { severity: DefectSeverity }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        SEVERITY_BADGE_STYLES[severity]
+      )}
+    >
+      {severity}
+    </span>
+  );
+}
+
+function StatusBadge({ status }: { status: DefectStatus }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        STATUS_BADGE_STYLES[status]
+      )}
+    >
+      {STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** Compact 4-step progress indicator derived from the defect's current status. */
+function DefectStageStepper({ status }: { status: DefectStatus }) {
+  const currentIndex = STATUS_ORDER.indexOf(status);
+  return (
+    <div className="flex items-center">
+      {STATUS_ORDER.map((step, i) => {
+        const done = i <= currentIndex;
+        const isLast = i === STATUS_ORDER.length - 1;
+        return (
+          <div key={step} className={cn("flex items-center", !isLast && "flex-1")}>
+            <div className="flex flex-col items-center gap-1">
+              <div
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+                  done ? "bg-primary text-white" : "bg-surface-hover text-muted border border-border"
+                )}
+              >
+                {i + 1}
+              </div>
+              <span className={cn("text-[10px] font-medium leading-none", done ? "text-heading" : "text-muted")}>
+                {STATUS_LABELS[step]}
+              </span>
+            </div>
+            {!isLast && (
+              <div className={cn("mx-1.5 mb-4 h-px flex-1", i < currentIndex ? "bg-primary" : "bg-border")} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Chronological, color-coded log of every lifecycle action on the defect. */
+function DefectTimeline({ history }: { history: IDefectHistoryEntry[] }) {
+  if (!history || history.length === 0) {
+    return <p className="text-xs text-muted">No activity recorded yet.</p>;
+  }
+
+  const sorted = [...history].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  return (
+    <ol className="flex flex-col">
+      {sorted.map((entry, idx) => {
+        const isLast = idx === sorted.length - 1;
+        return (
+          <li key={entry._id ?? idx} className="relative flex gap-3 pb-4 last:pb-0">
+            {!isLast && <span className="absolute left-[5px] top-3 h-full w-px bg-border" aria-hidden="true" />}
+            <span
+              className={cn("relative z-10 mt-1 size-[11px] shrink-0 rounded-full ring-4", HISTORY_DOT_STYLES[entry.color])}
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <p className="text-sm font-medium text-heading">{entry.action}</p>
+                <time className="shrink-0 text-[11px] text-muted">{formatDateTime(entry.date)}</time>
+              </div>
+              <p className="text-xs text-muted">{entry.by?.actorName ?? "System"}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * Groups a stage's (before/after) proofs by file type.
+ * Images -> ImageGallery. PDFs -> custom row list. Videos -> count placeholder.
+ *
+ * TODO: wire up real per-proof deletion once a delete-defect-evidence hook
+ * exists on the backend/frontend. Until then `editable` only gates the
+ * upload control below this component, not deletion.
+ */
+function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectProof[] }) {
+  // ImageGallery expects the narrower IFileUpload shape (type: "image" | "pdf" | "video",
+  // no "other"), while IDefectProof.type is typed loosely as a string — so build
+  // literal-typed objects for it instead of passing the filtered proofs straight through.
+  const images: IFileUpload[] = proofs
+    .filter((p) => p.type === "image")
+    .map((p) => ({
+      type: "image" as const,
+      key: p.key,
+      url: p.url,
+      originalName: p.originalName,
+      uploadedAt: p.uploadedAt,
+    }));
+  const pdfs = proofs.filter((p) => p.type === "pdf");
+  const videoCount = proofs.filter((p) => p.type === "video").length;
+  const others = proofs.filter((p) => !["image", "pdf", "video"].includes(p.type));
+
+  if (proofs.length === 0) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label className="text-[11px] font-medium text-muted">{title}</Label>
+        <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted">
+          No {title.toLowerCase()} yet.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {images.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-[11px] font-medium text-muted">{title} — Images</Label>
+          <ImageGallery images={images} heightClass="h-16 sm:h-20" widthClass="w-16 sm:w-20" />
+        </div>
+      )}
+
+      {pdfs.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-[11px] font-medium text-muted">{title} — Documents (PDF)</Label>
+          <div className="flex flex-col gap-1.5">
+            {pdfs.map((p) => (
+              <div
+                key={p._id}
+                className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5"
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <FileText className="size-4 shrink-0 text-danger" />
+                  <p className="truncate text-xs font-medium text-heading">{p.originalName ?? "PDF Document"}</p>
+                </div>
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                  <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+                    Open
+                  </Button>
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {videoCount > 0 && (
+        <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-xs text-muted">
+          <Video className="size-4 shrink-0" />
+          {`${videoCount} video(s) attached — viewer coming soon`}
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-[11px] font-medium text-muted">{title} — Other files</Label>
+          <div className="flex flex-col gap-1.5">
+            {others.map((p) => (
+              <a
+                key={p._id}
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs text-heading hover:bg-surface-hover"
+              >
+                <span className="truncate">{p.originalName ?? "Attachment"}</span>
+                <Download className="size-3.5 shrink-0 text-muted" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// =============================================================================
+// Create Defect — side modal with a form
+// =============================================================================
+
+interface CreateDefectModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  projectId?: string;
+}
+
+interface CreateDefectFormState {
+  stage: string;
+  location: string;
+  description: string;
+  govtCode: string;
+  severity: DefectSeverity | "";
+  assignedToName: string;
+  dueDate: string;
+}
+
+const EMPTY_CREATE_FORM: CreateDefectFormState = {
+  stage: "",
+  location: "",
+  description: "",
+  govtCode: "",
+  severity: "",
+  assignedToName: "",
+  dueDate: "",
+};
+
+function CreateDefectModal({ isOpen, onClose, projectId }: CreateDefectModalProps) {
+  const createMutation = useCreateDefect(projectId);
+  const [form, setForm] = useState<CreateDefectFormState>(EMPTY_CREATE_FORM);
+  const [files, setFiles] = useState<File[]>([]);
+
+  const resetAndClose = () => {
+    setForm(EMPTY_CREATE_FORM);
+    setFiles([]);
+    onClose();
+  };
+
+  const handleFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    setFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
+    e.target.value = "";
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!projectId) {
+      toast.error("Select a project first");
+      return;
+    }
+    if (!form.severity) {
+      toast.error("Severity is required");
+      return;
+    }
+    if (!form.assignedToName.trim()) {
+      toast.error("Assigned to is required");
+      return;
+    }
+
+    const payload: ICreateDefectInput = {
+      stage: form.stage || undefined,
+      location: form.location || undefined,
+      description: form.description || undefined,
+      govtCode: form.govtCode || undefined,
+      severity: form.severity,
+      assignedToName: form.assignedToName.trim(),
+      dueDate: form.dueDate || undefined,
+      files,
+    };
+
+    try {
+      await createMutation.mutateAsync(payload);
+      toast.success("Defect raised successfully");
+      resetAndClose();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to raise defect");
+    }
+  };
+
+  return (
+    <SideModal isOpen={isOpen} onClose={resetAndClose} title="Raise Defect">
+      <form onSubmit={handleSubmit} className="flex h-full flex-col gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label>Stage</Label>
+            <Input value={form.stage} onChange={(e) => setForm((f) => ({ ...f, stage: e.target.value }))} placeholder="e.g. Framing" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Location</Label>
+            <Input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="e.g. Block B, Floor 3" />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label required>Severity</Label>
+          <SearchSelect
+            options={SEVERITY_OPTIONS}
+            value={form.severity || null}
+            onChange={(opt) => setForm((f) => ({ ...f, severity: opt.value as DefectSeverity }))}
+            placeholder="Select severity"
+            isClearable={false}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label>Description</Label>
+          <textarea
+            value={form.description}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            rows={3}
+            placeholder="What's wrong, and where exactly"
+            className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm text-body outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label>Govt. code</Label>
+            <Input value={form.govtCode} onChange={(e) => setForm((f) => ({ ...f, govtCode: e.target.value }))} placeholder="Optional reference code" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Due date</Label>
+            <Input type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label required>Assigned to</Label>
+          <Input
+            value={form.assignedToName}
+            onChange={(e) => setForm((f) => ({ ...f, assignedToName: e.target.value }))}
+            placeholder="Name of the responsible person"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label>Before photos / documents</Label>
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-xs text-muted hover:bg-surface-hover">
+            <Plus className="size-4" />
+            Attach files
+            <input type="file" multiple className="hidden" onChange={handleFilesPicked} accept="image/*,video/*,.pdf" />
+          </label>
+          {files.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center justify-between rounded-md border border-border px-2 py-1 text-xs text-body">
+                  <span className="truncate">{f.name}</span>
+                  <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 text-muted hover:text-danger">
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-auto flex items-center justify-end gap-2 border-t border-border pt-3">
+          <Button type="button" variant="outline" onClick={resetAndClose}>
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={createMutation.isPending}>
+            Raise Defect
+          </Button>
+        </div>
+      </form>
+    </SideModal>
+  );
+}
+
+// =============================================================================
+// Defect Detail — side modal, fetched via useGetDefectById
+// =============================================================================
+
+interface DefectDetailModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  projectId?: string;
+  defectId?: string;
+  canWrite: boolean;
+  canDelete: boolean;
+}
+
+function DefectDetailModal({ isOpen, onClose, projectId, defectId, canWrite, canDelete }: DefectDetailModalProps) {
+  const { data, isLoading } = useGetDefectById(projectId, defectId);
+  const defect = unwrapDefect(data);
+
+  const updateStatusMutation = useUpdateDefectStatus(projectId);
+  const updateMediaMutation = useUpdateDefectMedia(projectId);
+  const softDeleteMutation = useSoftDeleteDefect(projectId);
+
+  const handleStatusChange = async (status: DefectStatus) => {
+    if (!defectId) return;
+    if (status === "closed" && (defect?.media.after.length ?? 0) === 0) {
+      toast.error("An after photo is required before this defect can be closed");
+      return;
+    }
+    try {
+      await updateStatusMutation.mutateAsync({ defectId, status });
+      toast.success(`Defect marked as ${STATUS_LABELS[status]}`);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update status");
+    }
+  };
+
+  const handleUploadMedia = async (stage: DefectPhotoStage, e: ChangeEvent<HTMLInputElement>) => {
+    if (!defectId || !e.target.files || e.target.files.length === 0) return;
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    try {
+      await updateMediaMutation.mutateAsync({ defectId, payload: { mediaStage: stage, files } });
+      toast.success(`${stage === "before" ? "Before" : "After"} proof uploaded`);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to upload proof");
+    }
+  };
+
+  const handleSoftDelete = async () => {
+    if (!defectId) return;
+    if (!window.confirm("Move this defect to the recycle bin?")) return;
+    try {
+      await softDeleteMutation.mutateAsync(defectId);
+      toast.success("Defect deleted");
+      onClose();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete defect");
+    }
+  };
+
+  const nextStatus: DefectStatus | null = defect ? STATUS_ORDER[STATUS_ORDER.indexOf(defect.status) + 1] ?? null : null;
+
+  return (
+    <SideModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={defect ? defect.defectNo : "Defect"}
+      width="w-full sm:w-[480px] md:w-[560px]"
+      actions={
+        defect && canDelete ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+            leftIcon={<Trash2 className="size-3.5" />}
+            isLoading={softDeleteMutation.isPending}
+            onClick={() => void handleSoftDelete()}
+          >
+            Delete
+          </Button>
+        ) : undefined
+      }
+    >
+      {isLoading && (
+        <div className="flex h-full items-center justify-center text-muted">
+          <Loader2 className="size-5 animate-spin" />
+        </div>
+      )}
+
+      {!isLoading && !defect && (
+        <p className="text-sm text-muted">Defect not found.</p>
+      )}
+
+      {!isLoading && defect && (
+        <div className="flex flex-col gap-5">
+          {/* Header */}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <SeverityBadge severity={defect.severity} />
+              <StatusBadge status={defect.status} />
+              {isOverdue(defect) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600">
+                  <AlertTriangle className="size-3" /> Overdue
+                </span>
+              )}
+            </div>
+            <DefectStageStepper status={defect.status} />
+          </div>
+
+          {/* Meta grid */}
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-md border border-border p-2.5 text-xs">
+            <div className="flex items-center gap-1.5 text-muted">
+              <MapPin className="size-3.5 shrink-0" /> Location
+            </div>
+            <div className="truncate text-heading">{defect.location ?? "—"}</div>
+
+            <div className="flex items-center gap-1.5 text-muted">Stage</div>
+            <div className="truncate text-heading">{defect.stage ?? "—"}</div>
+
+            <div className="flex items-center gap-1.5 text-muted">Govt. code</div>
+            <div className="truncate text-heading">{defect.govtCode ?? "—"}</div>
+
+            <div className="flex items-center gap-1.5 text-muted">
+              <User className="size-3.5 shrink-0" /> Assigned to
+            </div>
+            <div className="truncate text-heading">{defect.assignedTo?.name ?? "—"}</div>
+
+            <div className="flex items-center gap-1.5 text-muted">
+              <Calendar className="size-3.5 shrink-0" /> Due date
+            </div>
+            <div className={cn("truncate", isOverdue(defect) ? "font-medium text-danger" : "text-heading")}>
+              {formatDate(defect.dueDate)}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-muted">Raised on</div>
+            <div className="truncate text-heading">{formatDate(defect.raisedOn)}</div>
+
+            {defect.closedOn && (
+              <>
+                <div className="flex items-center gap-1.5 text-muted">Closed on</div>
+                <div className="truncate text-heading">{formatDate(defect.closedOn)}</div>
+              </>
+            )}
+          </div>
+
+          {defect.description && (
+            <div className="flex flex-col gap-1">
+              <Label className="text-[11px] font-medium text-muted">Description</Label>
+              <p className="text-sm leading-relaxed text-body">{defect.description}</p>
+            </div>
+          )}
+
+          {/* Status actions */}
+          {canWrite && defect.status !== "closed" && (
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-[11px] font-medium text-muted">Move to next stage</Label>
+              <div className="flex flex-wrap gap-2">
+                {nextStatus && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    isLoading={updateStatusMutation.isPending}
+                    onClick={() => void handleStatusChange(nextStatus)}
+                  >
+                    Mark as {STATUS_LABELS[nextStatus]}
+                  </Button>
+                )}
+                {defect.status !== "open" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    isLoading={updateStatusMutation.isPending}
+                    onClick={() => void handleStatusChange("open")}
+                  >
+                    Reopen
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Media */}
+          <div className="flex flex-col gap-4 border-t border-border pt-4">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-medium text-muted">Before proof</Label>
+                {canWrite && (
+                  <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                    <Plus className="size-3" /> Add
+                    <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("before", e)} />
+                  </label>
+                )}
+              </div>
+              <DefectMediaGroup title="Before" proofs={defect.media.before} />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-medium text-muted">After proof</Label>
+                {canWrite && (
+                  <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                    <Plus className="size-3" /> Add
+                    <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("after", e)} />
+                  </label>
+                )}
+              </div>
+              <DefectMediaGroup title="After" proofs={defect.media.after} />
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <Label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <History className="size-3.5" /> Timeline
+            </Label>
+            <DefectTimeline history={defect.history} />
+          </div>
+        </div>
+      )}
+    </SideModal>
+  );
+}
+
+// =============================================================================
+// Main page
+// =============================================================================
+
+export default function DefectMain() {
+  const { currentRole } = useAuthData();
+  const canWrite = !!currentRole && WRITE_ROLES.includes(currentRole);
+  const canDelete = !!currentRole && DELETE_ROLES.includes(currentRole);
+
+  const [project, setProject] = useState<SelectOption | null>(null);
+  const projectId = project ? String(project.value) : undefined;
+
+  const [statusFilter, setStatusFilter] = useState<DefectStatus | "all">("all");
+  const [severityFilter, setSeverityFilter] = useState<DefectSeverity | "all">("all");
+  const [search, setSearch] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
+
+  const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  const { data: projectsData, isLoading: isLoadingProjects } = useGetProjectsDropdown();
+  const projectOptions: SelectOption[] = useMemo(
+    () =>
+      ((projectsData?.projects ?? []) as IProjectDropdownItem[]).map((p) => ({
+        label: `${p.projectName} (${p.projectCode})`,
+        value: p._id,
+      })),
+    [projectsData]
+  );
+
+  // Status is filtered client-side (via the tabs below) so every tab's count
+  // can be derived from one fetch; only severity narrows the actual request.
+  const { data: defectsData, isLoading: isLoadingDefects, isFetching } = useGetDefects(projectId, {
+    severity: severityFilter !== "all" ? severityFilter : undefined,
+  });
+  const { data: inactiveData, isLoading: isLoadingInactive } = useGetInactiveDefects(projectId);
+  const recoverMutation = useRecoverDefect(projectId);
+
+  const defects = useMemo(() => {
+    let list = unwrapDefectList(showInactive ? inactiveData : defectsData);
+    if (!showInactive && statusFilter !== "all") {
+      list = list.filter((d) => d.status === statusFilter);
+    }
+    if (!search.trim()) return list;
+    const q = search.trim().toLowerCase();
+    return list.filter(
+      (d) =>
+        d.defectNo?.toLowerCase().includes(q) ||
+        d.location?.toLowerCase().includes(q) ||
+        d.description?.toLowerCase().includes(q) ||
+        d.assignedTo?.name?.toLowerCase().includes(q)
+    );
+  }, [defectsData, inactiveData, showInactive, search, statusFilter]);
+
+  const counts = useMemo(() => {
+    const base = unwrapDefectList(defectsData);
+    return {
+      all: base.length,
+      open: base.filter((d) => d.status === "open").length,
+      inprogress: base.filter((d) => d.status === "inprogress").length,
+      rectified: base.filter((d) => d.status === "rectified").length,
+      closed: base.filter((d) => d.status === "closed").length,
+    };
+  }, [defectsData]);
+
+  const handleRecover = async (defectId: string) => {
+    try {
+      await recoverMutation.mutateAsync(defectId);
+      toast.success("Defect recovered");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to recover defect");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Top bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+          <div className="w-full sm:w-64">
+            <SearchSelect
+              label="Project"
+              options={projectOptions}
+              value={project?.value ?? null}
+              onChange={(opt) => {
+                setProject(opt);
+                setSelectedDefectId(null);
+              }}
+              onClear={() => setProject(null)}
+              placeholder={isLoadingProjects ? "Loading projects..." : "Select a project"}
+              disabled={isLoadingProjects}
+              emptyMessage="No projects found"
+            />
+          </div>
+
+          <div className="w-full sm:w-56">
+            <Label className="text-[11px] font-medium text-muted">Search</Label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Defect no., location..." className="pl-8" />
+            </div>
+          </div>
+        </div>
+
+        {canWrite && (
+          <Button type="button" leftIcon={<Plus className="size-4" />} onClick={() => setIsCreateOpen(true)} disabled={!projectId}>
+            Raise Defect
+          </Button>
+        )}
+      </div>
+
+      {!projectId && (
+        <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted">
+          Select a project above to view its defects.
+        </div>
+      )}
+
+      {projectId && (
+        <>
+          {/* Status tabs — All / Open / In Progress / Rectified / Closed */}
+          <div className="flex items-center gap-1 overflow-x-auto border-b border-border" role="tablist">
+            {STATUS_FILTERS.map((f) => {
+              const active = statusFilter === f.value;
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStatusFilter(f.value)}
+                  className={cn(
+                    "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors",
+                    active ? "text-primary" : "text-muted hover:text-body"
+                  )}
+                >
+                  {f.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                      active ? "bg-primary/10 text-primary" : "bg-surface-hover text-muted"
+                    )}
+                  >
+                    {counts[f.value]}
+                  </span>
+                  {active && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Secondary filters */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(["all", "Critical", "Major", "Minor"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSeverityFilter(s as DefectSeverity | "all")}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  severityFilter === s ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
+                )}
+              >
+                {s === "all" ? "All severities" : s}
+              </button>
+            ))}
+            <span className="mx-1 h-4 w-px bg-border" />
+            <button
+              type="button"
+              onClick={() => setShowInactive((v) => !v)}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                showInactive ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
+              )}
+            >
+              Recycle bin
+            </button>
+          </div>
+
+          {/* List */}
+          {(isLoadingDefects || isLoadingInactive) && (
+            <div className="flex items-center justify-center py-10 text-muted">
+              <Loader2 className="size-5 animate-spin" />
+            </div>
+          )}
+
+          {!isLoadingDefects && !isLoadingInactive && defects.length === 0 && (
+            <div className="rounded-md border border-dashed border-border px-4 py-10 text-center text-sm text-muted">
+              {showInactive ? "Recycle bin is empty." : "No defects match the current filters."}
+            </div>
+          )}
+
+          {!isLoadingDefects && !isLoadingInactive && defects.length > 0 && (
+            <>
+              {/* Desktop table */}
+              <div className="hidden overflow-hidden rounded-md border border-border sm:block">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-surface-hover text-left text-[11px] uppercase tracking-wide text-muted">
+                      <th className="px-3 py-2 font-medium">Defect No.</th>
+                      <th className="px-3 py-2 font-medium">Location</th>
+                      <th className="px-3 py-2 font-medium">Severity</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                      <th className="px-3 py-2 font-medium">Assigned to</th>
+                      <th className="px-3 py-2 font-medium">Due date</th>
+                      {showInactive && <th className="px-3 py-2 font-medium text-right">Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {defects.map((d) => (
+                      <tr
+                        key={d._id}
+                        onClick={() => !showInactive && setSelectedDefectId(d._id)}
+                        className={cn("border-b border-border last:border-0", !showInactive && "cursor-pointer hover:bg-surface-hover")}
+                      >
+                        <td className="px-3 py-2 font-medium text-heading">{d.defectNo}</td>
+                        <td className="max-w-[160px] truncate px-3 py-2 text-body">{d.location ?? "—"}</td>
+                        <td className="px-3 py-2">
+                          <SeverityBadge severity={d.severity} />
+                        </td>
+                        <td className="px-3 py-2">
+                          <StatusBadge status={d.status} />
+                        </td>
+                        <td className="px-3 py-2 text-body">{d.assignedTo?.name ?? "—"}</td>
+                        <td className={cn("px-3 py-2", isOverdue(d) ? "font-medium text-danger" : "text-body")}>{formatDate(d.dueDate)}</td>
+                        {showInactive && (
+                          <td className="px-3 py-2 text-right">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              leftIcon={<RotateCcw className="size-3.5" />}
+                              className="h-7 px-2 text-xs"
+                              isLoading={recoverMutation.isPending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleRecover(d._id);
+                              }}
+                            >
+                              Recover
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile cards */}
+              <div className="flex flex-col gap-2 sm:hidden">
+                {defects.map((d) => (
+                  <div
+                    key={d._id}
+                    onClick={() => !showInactive && setSelectedDefectId(d._id)}
+                    className={cn("flex flex-col gap-1.5 rounded-md border border-border p-3", !showInactive && "active:bg-surface-hover")}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-heading">{d.defectNo}</span>
+                      <StatusBadge status={d.status} />
+                    </div>
+                    <p className="truncate text-xs text-body">{d.location ?? "—"}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <SeverityBadge severity={d.severity} />
+                      <span className={cn("text-[11px]", isOverdue(d) ? "font-medium text-danger" : "text-muted")}>
+                        Due {formatDate(d.dueDate)}
+                      </span>
+                    </div>
+                    {showInactive && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        leftIcon={<RotateCcw className="size-3.5" />}
+                        className="mt-1 h-7 self-start px-2 text-xs"
+                        isLoading={recoverMutation.isPending}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleRecover(d._id);
+                        }}
+                      >
+                        Recover
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {isFetching && !isLoadingDefects && <p className="text-right text-[11px] text-muted">Refreshing…</p>}
+        </>
+      )}
+
+      <CreateDefectModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} projectId={projectId} />
+
+      <DefectDetailModal
+        isOpen={!!selectedDefectId}
+        onClose={() => setSelectedDefectId(null)}
+        projectId={projectId}
+        defectId={selectedDefectId ?? undefined}
+        canWrite={canWrite}
+        canDelete={canDelete}
+      />
+    </div>
+  );
+}

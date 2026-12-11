@@ -26,8 +26,10 @@ export interface IDefectProof {
   url?: string;
   originalName?: string;
   uploadedAt: string | Date;
-  uploadedBy: string;
 }
+
+
+
 
 export interface IDefectMedia {
   before: IDefectProof[];
