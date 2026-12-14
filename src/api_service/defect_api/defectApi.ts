@@ -115,6 +115,11 @@ export interface IUpdateDefectMediaInput {
   files: File[];
 }
 
+export interface IDeleteDefectMediaInput {
+  mediaStage: DefectPhotoStage;
+  key: string;
+}
+
 // ----------------------------------------------------------------------------
 // Response Wrappers
 // ----------------------------------------------------------------------------
@@ -464,7 +469,55 @@ export const useUpdateDefectMedia = (projectId?: string) => {
 };
 
 // ============================================================================
-// 8. Soft Delete Defect
+// 8. Delete Defect Media
+// Route: DELETE /api/defectRoutes/v1/:organizationId/:projectId/:defectId/media
+// ============================================================================
+export const useDeleteDefectMedia = (projectId?: string) => {
+  const { currentRole, organizationId } = useAuthData();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      defectId,
+      payload,
+    }: {
+      defectId: string;
+      payload: IDeleteDefectMediaInput;
+    }) => {
+      try {
+        checkPermission(currentRole, WRITE_ROLES);
+        if (!organizationId) throw new Error("Organization ID is missing");
+        if (!projectId) throw new Error("Project ID is missing");
+        if (!defectId) throw new Error("Defect ID is missing");
+        if (!payload.mediaStage) throw new Error("Media stage is required");
+        if (!payload.key) throw new Error("Media key is required");
+
+        const url = `/api/defectRoutes/v1/${organizationId}/${projectId}/${defectId}/media`;
+        const { data } = await Api.delete<BaseApiResponse<IDefectMutationResult>>(url, {
+          data: payload,
+        });
+
+        if (data.ok) return data.data;
+        throw new Error(data.message || "Failed to delete defect media");
+      } catch (error: any) {
+        const errorMessage =
+          error.response?.data?.message || error.message || "An unexpected error occurred";
+        throw new Error(errorMessage, { cause: error });
+      }
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: [...defectKeys.lists(), organizationId, projectId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: defectKeys.detail(organizationId, projectId, variables.defectId),
+      });
+    },
+  });
+};
+
+// ============================================================================
+// 9. Soft Delete Defect
 // Route: DELETE /api/defectRoutes/v1/:organizationId/:projectId/:defectId
 // ============================================================================
 export const useSoftDeleteDefect = (projectId?: string) => {
