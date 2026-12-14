@@ -89,13 +89,19 @@ Api.interceptors.response.use(
       // 🛑 CRITICAL FIX: Do NOT force a global logout/reload if the failing request 
       // was the `/isauthenticated` check itself. Let the useAuthCheck hook handle 
       // the failure gracefully. Otherwise, you get an infinite reload loop.
-      if (!originalRequestUrl.includes('/api/user/isauthenticated')) {
+      const isPublicAuthPage =
+        window.location.pathname === '/login' ||
+        window.location.pathname === '/register-organization' ||
+        window.location.pathname === '/forgot-password' ||
+        window.location.pathname.startsWith('/reset-password');
+
+      if (!originalRequestUrl.includes('/isauthenticated')) {
         // console.warn(`🚨 A rogue API call to ${originalRequestUrl} failed with 401 and wiped Redux!`);
         store.dispatch(logout());
 
         // Optional: If you use React Router, it's better to let the protected 
         // routes redirect naturally, but window.location works as a hard reset.
-        if (window.location.pathname !== '/login') {
+        if (!isPublicAuthPage) {
           window.location.href = '/login';
         }
       }

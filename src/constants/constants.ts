@@ -3,7 +3,7 @@
 
 
 import { type UserRole } from "../features/slices/authSlice";
-import { ArrowLeft, BadgeCheck, Building2, ClipboardCheck, ClipboardList, FolderKanban, HardHat, History, Layers, LayoutDashboard, ShieldCheck, Workflow, type LucideProps } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Building2, ClipboardCheck, ClipboardList, FolderKanban, HardHat, History, Layers, LayoutDashboard, ShieldCheck, Workflow, type LucideProps } from 'lucide-react';
 import { type ComponentType } from 'react';
 
 
@@ -61,6 +61,7 @@ export const baseManagementMenu: MenuItem[] = [
     { name: 'Dashboard', path: "/layout/projects", icon: LayoutDashboard },
     { name: 'Organization', path: "/layout/organization", icon: Building2 },
     { name: 'Projects', path: '/layout/projects', icon: FolderKanban },
+    { name: 'Defects', path: '/layout/defects', icon: AlertTriangle },
     { name: 'Rate Masters', path: '/layout/rate-configuration', icon: Layers },
     { name: 'Labour Category', path: '/layout/labour-configuration', icon: HardHat },
     { name: 'BOQ', path: '/layout/boq', icon: HardHat },
