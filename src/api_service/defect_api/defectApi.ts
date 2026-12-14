@@ -15,7 +15,7 @@ export type DefectPhotoStage = "before" | "after";
 export type DefectHistoryColor = "red" | "amber" | "purple" | "green";
 
 export interface IDefectActor {
-  actorId: string | null;
+  actorId: string | { _id: string; userName: string } | null;
   actorName: string;
 }
 
@@ -26,6 +26,7 @@ export interface IDefectProof {
   url?: string;
   originalName?: string;
   uploadedAt: string | Date;
+  uploadedBy?: string | { _id: string; userName: string };
 }
 
 
@@ -45,7 +46,7 @@ export interface IDefectHistoryEntry {
 }
 
 export interface IDefectAssignedTo {
-  userId: string | null;
+  userId: string | { _id: string; userName: string } | null;
   name: string;
 }
 
@@ -62,7 +63,7 @@ export interface IDefect {
   status: DefectStatus;
   assignedTo: IDefectAssignedTo;
   dueDate: string | Date;
-  raisedBy: string;
+  raisedBy: string | { _id: string; userName: string };
   raisedOn: string | Date;
   closedOn: string | Date | null;
   media: IDefectMedia;
@@ -200,7 +201,7 @@ export const useGetDefects = (
 // 2. Get Inactive / Deleted Defects
 // Route: GET /api/defectRoutes/v1/:organizationId/:projectId/deleted
 // ============================================================================
-export const useGetInactiveDefects = (projectId?: string) => {
+export const useGetInactiveDefects = (projectId?: string, enabled = true) => {
   const { currentRole, organizationId } = useAuthData();
 
   return useQuery({
@@ -222,7 +223,7 @@ export const useGetInactiveDefects = (projectId?: string) => {
         throw new Error(errorMessage, { cause: error });
       }
     },
-    enabled: !!currentRole && !!organizationId && !!projectId,
+    enabled: !!currentRole && !!organizationId && !!projectId && enabled,
   });
 };
 

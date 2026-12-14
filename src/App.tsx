@@ -34,6 +34,7 @@ import ProjectAppointments from './pages/projectAppointment_pages/ProjectAppoint
 import InspectionLots from './pages/inspectionLot_pages/InspectionLots'
 import ProjectAudit from './pages/projectAudit_pages/ProjectAudit'
 import Control from './pages/control_pages/Control'
+import DefectsMain from './pages/defects_pages/DefectsMain'
 
 const App = () => {
   const { isLoading } = useAuthCheck();
@@ -68,6 +69,7 @@ const App = () => {
 
             <Route element={<ProtectedRoute allowedRoles={MANAGEMENT_ONLY} />}>
               <Route index path="projects" element={<ProjectMain />} />
+              <Route path="defects" element={<DefectsMain />} />
               <Route path="organization" element={<OrganizationSettings />} />
 
               <Route path="rate-configuration" element={<RateConfigurationMaterialMain />} >
