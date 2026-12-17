@@ -91,7 +91,7 @@ export interface ICreateDefectInput {
   severity: DefectSeverity;
   assignedToUserId?: string;
   assignedToName: string;
-  dueDate?: Date | string;
+  dueDate: Date | string;
   files?: File[];
 }
 

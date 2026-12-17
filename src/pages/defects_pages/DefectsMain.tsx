@@ -1074,8 +1074,10 @@
 // detail side panel (edit details, status flow, media proofs, timeline, soft delete)
 // -> raise-defect side panel -> recycle bin (recover & permanent hard delete).
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
+    BarChart3,
     Calendar,
     Download,
     FileText,
@@ -2408,6 +2410,7 @@ function DefectDetailModal({
 // =============================================================================
 
 export default function DefectMain() {
+  const navigate = useNavigate();
   const { currentRole, organizationId } = useAuthData();
   const canWrite = !!currentRole && WRITE_ROLES.includes(currentRole);
   const canDelete = !!currentRole && DELETE_ROLES.includes(currentRole);
@@ -2635,15 +2638,25 @@ export default function DefectMain() {
         title="Defects"
         description="Raise, track, rectify, and verify site defects across this project."
         action={
-          canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              leftIcon={<Plus className="size-4" />}
-              onClick={() => setIsCreateOpen(true)}
+              variant="outline"
+              leftIcon={<BarChart3 className="size-4" />}
+              onClick={() => navigate("/layout/defects/analytics")}
             >
-              Raise Defect
+              Analytics
             </Button>
-          ) : undefined
+            {canWrite && (
+              <Button
+                type="button"
+                leftIcon={<Plus className="size-4" />}
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Raise Defect
+              </Button>
+            )}
+          </div>
         }
       />
 
