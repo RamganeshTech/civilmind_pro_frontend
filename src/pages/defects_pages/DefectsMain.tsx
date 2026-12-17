@@ -1074,8 +1074,10 @@
 // detail side panel (edit details, status flow, media proofs, timeline, soft delete)
 // -> raise-defect side panel -> recycle bin (recover & permanent hard delete).
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
+    BarChart3,
     Calendar,
     Download,
     FileText,
@@ -1088,6 +1090,7 @@ import {
     Search,
     SlidersHorizontal,
     Trash2,
+    Upload,
     User,
     Video,
     X,
@@ -1095,6 +1098,7 @@ import {
 
 import { cn } from "../../lib/cn";
 import { useAuthData } from "../../hooks/useAuthData";
+import { useGetAllUsersDropDown, type UserData } from "../../api_service/auth_api/authApi";
 
 import {
     useGetDefects,
@@ -1104,6 +1108,7 @@ import {
     useUpdateDefectDetails,
     useUpdateDefectStatus,
     useUpdateDefectMedia,
+    useDeleteDefectMedia,
     useSoftDeleteDefect,
     useRecoverDefect,
     useHardDeleteDefect,
@@ -1206,7 +1211,7 @@ const HISTORY_DOT_STYLES: Record<DefectHistoryColor, string> = {
 
 const WRITE_ROLES = ["owner", "admin", "cto", "staff"];
 const DELETE_ROLES = ["owner", "admin", "cto", "staff"];
-const MAX_UPLOAD_FILES = 5;
+const MAX_UPLOAD_FILES = 20;
 
 function toDateInputValue(value: string | Date | null | undefined): string {
   if (!value) return "";
@@ -1359,14 +1364,21 @@ function DefectTimeline({ history }: { history: IDefectHistoryEntry[] }) {
 }
 
 /**
- * Groups a stage's (before/after) proofs by file type.
- * Images -> ImageGallery. PDFs -> custom row list. Videos -> count placeholder.
- *
- * TODO: wire up real per-proof deletion once a delete-defect-evidence hook
- * exists on the backend/frontend. Until then `editable` only gates the
- * upload control below this component, not deletion.
+ * Groups a stage's (before/after) proofs by file type with per-proof deletion.
  */
-function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectProof[] }) {
+function DefectMediaGroup({
+  title,
+  proofs,
+  canDelete = false,
+  deletingKey = null,
+  onDeleteProof,
+}: {
+  title: string;
+  proofs: IDefectProof[];
+  canDelete?: boolean;
+  deletingKey?: string | null;
+  onDeleteProof?: (key: string) => Promise<void>;
+}) {
   // ImageGallery expects the narrower IFileUpload shape (type: "image" | "pdf" | "video",
   // no "other"), while IDefectProof.type is typed loosely as a string — so build
   // literal-typed objects for it instead of passing the filtered proofs straight through.
@@ -1380,17 +1392,14 @@ function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectPro
       uploadedAt: p.uploadedAt,
     }));
   const pdfs = proofs.filter((p) => p.type === "pdf");
-  const videoCount = proofs.filter((p) => p.type === "video").length;
+  const videos = proofs.filter((p) => p.type === "video");
   const others = proofs.filter((p) => !["image", "pdf", "video"].includes(p.type));
 
   if (proofs.length === 0) {
     return (
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[11px] font-medium text-muted">{title}</Label>
-        <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted">
-          No {title.toLowerCase()} yet.
-        </p>
-      </div>
+      <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted">
+        No {title.toLowerCase()} proof uploaded yet.
+      </p>
     );
   }
 
@@ -1398,8 +1407,24 @@ function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectPro
     <div className="flex flex-col gap-3">
       {images.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <Label className="text-[11px] font-medium text-muted">{title} — Images</Label>
-          <ImageGallery images={images} heightClass="h-16 sm:h-20" widthClass="w-16 sm:w-20" />
+          <div className="flex items-center justify-between">
+            <Label className="text-[11px] font-medium text-muted">{title} — Images</Label>
+            {canDelete && (
+              <span className="text-[10px] text-muted">Click an image to preview or delete</span>
+            )}
+          </div>
+          <ImageGallery
+            images={images}
+            handleDelete={
+              canDelete && onDeleteProof
+                ? async (img) => {
+                    if (img.key) await onDeleteProof(img.key);
+                  }
+                : undefined
+            }
+            heightClass="h-16 sm:h-20"
+            widthClass="w-16 sm:w-20"
+          />
         </div>
       )}
 
@@ -1409,28 +1434,79 @@ function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectPro
           <div className="flex flex-col gap-1.5">
             {pdfs.map((p) => (
               <div
-                key={p._id}
+                key={p._id ?? p.key}
                 className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5"
               >
                 <div className="flex min-w-0 items-center gap-1.5">
                   <FileText className="size-4 shrink-0 text-danger" />
                   <p className="truncate text-xs font-medium text-heading">{p.originalName ?? "PDF Document"}</p>
                 </div>
-                <a href={p.url} target="_blank" rel="noopener noreferrer" className="shrink-0">
-                  <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
-                    Open
-                  </Button>
-                </a>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {p.url && (
+                    <a href={p.url} target="_blank" rel="noopener noreferrer">
+                      <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+                        Open
+                      </Button>
+                    </a>
+                  )}
+                  {canDelete && p.key && onDeleteProof && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Trash2 className="size-3.5" />}
+                      isLoading={deletingKey === p.key}
+                      className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                      onClick={() => void onDeleteProof(p.key!)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {videoCount > 0 && (
-        <div className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-xs text-muted">
-          <Video className="size-4 shrink-0" />
-          {`${videoCount} video(s) attached — viewer coming soon`}
+      {videos.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-[11px] font-medium text-muted">{title} — Videos</Label>
+          <div className="flex flex-col gap-1.5">
+            {videos.map((p) => (
+              <div
+                key={p._id ?? p.key}
+                className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5"
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Video className="size-4 shrink-0 text-muted" />
+                  <p className="truncate text-xs font-medium text-heading">{p.originalName ?? "Video attachment"}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {p.url && (
+                    <a href={p.url} target="_blank" rel="noopener noreferrer">
+                      <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+                        Open
+                      </Button>
+                    </a>
+                  )}
+                  {canDelete && p.key && onDeleteProof && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Trash2 className="size-3.5" />}
+                      isLoading={deletingKey === p.key}
+                      className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                      onClick={() => void onDeleteProof(p.key!)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -1439,20 +1515,109 @@ function DefectMediaGroup({ title, proofs }: { title: string; proofs: IDefectPro
           <Label className="text-[11px] font-medium text-muted">{title} — Other files</Label>
           <div className="flex flex-col gap-1.5">
             {others.map((p) => (
-              <a
-                key={p._id}
-                href={p.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs text-heading hover:bg-surface-hover"
+              <div
+                key={p._id ?? p.key}
+                className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs text-heading"
               >
                 <span className="truncate">{p.originalName ?? "Attachment"}</span>
-                <Download className="size-3.5 shrink-0 text-muted" />
-              </a>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {p.url && (
+                    <a href={p.url} target="_blank" rel="noopener noreferrer">
+                      <Button type="button" size="sm" variant="outline" leftIcon={<Download className="size-3.5" />} className="h-7 px-2 text-xs">
+                        Open
+                      </Button>
+                    </a>
+                  )}
+                  {canDelete && p.key && onDeleteProof && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Trash2 className="size-3.5" />}
+                      isLoading={deletingKey === p.key}
+                      className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                      onClick={() => void onDeleteProof(p.key!)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Drag-and-drop + Button upload control with built-in loading indicator. */
+function DefectMediaDropzone({
+  stage,
+  isUploading,
+  onUploadFiles,
+}: {
+  stage: DefectPhotoStage;
+  isUploading: boolean;
+  onUploadFiles: (stage: DefectPhotoStage, files: File[]) => Promise<void>;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleFiles = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || isUploading) return;
+    void onUploadFiles(stage, Array.from(fileList));
+  };
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isUploading) setIsDragging(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        setIsDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        handleFiles(e.dataTransfer.files);
+      }}
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-3 text-center transition-colors sm:flex-row sm:justify-between sm:text-left",
+        isDragging ? "border-primary bg-primary/5" : "border-border bg-surface-hover/40"
+      )}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept="image/*,video/*,.pdf"
+        className="hidden"
+        disabled={isUploading}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <p className="text-[11px] text-muted">
+        {isDragging
+          ? "Drop files here to upload"
+          : `Drag & drop ${stage} proof here, or use the upload button (max ${MAX_UPLOAD_FILES} files)`}
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        leftIcon={<Upload className="size-3.5" />}
+        isLoading={isUploading}
+        loadingText="Uploading..."
+        onClick={() => inputRef.current?.click()}
+        className="shrink-0"
+      >
+        {`Upload ${stage === "before" ? "Before" : "After"} Proof`}
+      </Button>
     </div>
   );
 }
@@ -1467,6 +1632,9 @@ interface CreateDefectModalProps {
   defaultProjectId?: string;
   projectOptions: SelectOption[];
   isLoadingProjects: boolean;
+  userOptions: SelectOption[];
+  userNameById: Map<string, string>;
+  isLoadingUsers: boolean;
   onCreated: (projectId: string) => void;
 }
 
@@ -1476,6 +1644,7 @@ interface CreateDefectFormState {
   description: string;
   govtCode: string;
   severity: DefectSeverity | "";
+  assignedToUserId: string;
   assignedToName: string;
   dueDate: string;
 }
@@ -1486,6 +1655,7 @@ const EMPTY_CREATE_FORM: CreateDefectFormState = {
   description: "",
   govtCode: "",
   severity: "",
+  assignedToUserId: "",
   assignedToName: "",
   dueDate: "",
 };
@@ -1496,12 +1666,16 @@ function CreateDefectModal({
   defaultProjectId,
   projectOptions,
   isLoadingProjects,
+  userOptions,
+  userNameById,
+  isLoadingUsers,
   onCreated,
 }: CreateDefectModalProps) {
   const [modalProjectId, setModalProjectId] = useState<string>(defaultProjectId ?? "");
   const createMutation = useCreateDefect(modalProjectId || undefined);
   const [form, setForm] = useState<CreateDefectFormState>(EMPTY_CREATE_FORM);
   const [files, setFiles] = useState<File[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -1512,13 +1686,13 @@ function CreateDefectModal({
   const resetAndClose = () => {
     setForm(EMPTY_CREATE_FORM);
     setFiles([]);
+    setIsDraggingFiles(false);
     onClose();
   };
 
-  const handleFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    const picked = Array.from(e.target.files);
-    e.target.value = "";
+  const appendFiles = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const picked = Array.from(fileList);
     setFiles((prev) => {
       const combined = [...prev, ...picked];
       if (combined.length > MAX_UPLOAD_FILES) {
@@ -1527,6 +1701,11 @@ function CreateDefectModal({
       }
       return combined;
     });
+  };
+
+  const handleFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
+    appendFiles(e.target.files);
+    e.target.value = "";
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -1539,7 +1718,7 @@ function CreateDefectModal({
       toast.error("Severity is required");
       return;
     }
-    if (!form.assignedToName.trim()) {
+    if (!form.assignedToUserId || !form.assignedToName.trim()) {
       toast.error("Assigned to is required");
       return;
     }
@@ -1554,6 +1733,7 @@ function CreateDefectModal({
       description: form.description.trim() || undefined,
       govtCode: form.govtCode.trim() || undefined,
       severity: form.severity,
+      assignedToUserId: form.assignedToUserId,
       assignedToName: form.assignedToName.trim(),
       dueDate: form.dueDate,
       files,
@@ -1631,19 +1811,46 @@ function CreateDefectModal({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label required>Assigned to</Label>
-          <Input
-            value={form.assignedToName}
-            onChange={(e) => setForm((f) => ({ ...f, assignedToName: e.target.value }))}
-            placeholder="Name of the responsible person"
+          <SearchSelect
+            label="Assigned to"
+            required
+            options={userOptions}
+            value={form.assignedToUserId || null}
+            onChange={(opt) => {
+              const userId = String(opt.value);
+              const name = userNameById.get(userId) ?? opt.label;
+              setForm((f) => ({ ...f, assignedToUserId: userId, assignedToName: name }));
+            }}
+            onClear={() => setForm((f) => ({ ...f, assignedToUserId: "", assignedToName: "" }))}
+            placeholder={isLoadingUsers ? "Loading users..." : "Select user"}
+            disabled={isLoadingUsers}
+            emptyMessage="No users found"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label>Before photos / documents</Label>
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-xs text-muted hover:bg-surface-hover">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFiles(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setIsDraggingFiles(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFiles(false);
+              appendFiles(e.dataTransfer.files);
+            }}
+            className={cn(
+              "flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 py-3 text-xs text-muted transition-colors hover:bg-surface-hover",
+              isDraggingFiles ? "border-primary bg-primary/5 text-primary" : "border-border"
+            )}
+          >
             <Plus className="size-4" />
-            Attach files
+            {isDraggingFiles ? "Drop files here" : `Drag & drop or click to attach files (max ${MAX_UPLOAD_FILES})`}
             <input type="file" multiple className="hidden" onChange={handleFilesPicked} accept="image/*,video/*,.pdf" />
           </label>
           {files.length > 0 && (
@@ -1683,6 +1890,7 @@ interface EditDefectFormState {
   description: string;
   govtCode: string;
   severity: DefectSeverity;
+  assignedToUserId: string;
   assignedToName: string;
   dueDate: string;
 }
@@ -1692,6 +1900,9 @@ interface DefectDetailModalProps {
   onClose: () => void;
   projectId?: string;
   projectOptions: SelectOption[];
+  userOptions: SelectOption[];
+  userNameById: Map<string, string>;
+  isLoadingUsers: boolean;
   defectId?: string;
   canWrite: boolean;
   canDelete: boolean;
@@ -1702,6 +1913,9 @@ function DefectDetailModal({
   onClose,
   projectId,
   projectOptions,
+  userOptions,
+  userNameById,
+  isLoadingUsers,
   defectId,
   canWrite,
   canDelete,
@@ -1712,16 +1926,20 @@ function DefectDetailModal({
   const updateDetailsMutation = useUpdateDefectDetails(projectId);
   const updateStatusMutation = useUpdateDefectStatus(projectId);
   const updateMediaMutation = useUpdateDefectMedia(projectId);
+  const deleteMediaMutation = useDeleteDefectMedia(projectId);
   const softDeleteMutation = useSoftDeleteDefect(projectId);
 
   const [isEditing, setIsEditing] = useState(false);
   const [confirmSoftDelete, setConfirmSoftDelete] = useState(false);
+  const [uploadingStage, setUploadingStage] = useState<DefectPhotoStage | null>(null);
+  const [deletingMediaKey, setDeletingMediaKey] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<EditDefectFormState>({
     stage: "",
     location: "",
     description: "",
     govtCode: "",
     severity: "Minor",
+    assignedToUserId: "",
     assignedToName: "",
     dueDate: "",
   });
@@ -1729,17 +1947,30 @@ function DefectDetailModal({
   useEffect(() => {
     setIsEditing(false);
     setConfirmSoftDelete(false);
+    setUploadingStage(null);
+    setDeletingMediaKey(null);
   }, [defectId, isOpen]);
 
   const startEditing = () => {
     if (!defect) return;
+    let resolvedUserId = getAssignedUserId(defect.assignedTo?.userId ?? null) ?? "";
+    const existingName = defect.assignedTo?.name ?? "";
+    if (!resolvedUserId && existingName) {
+      for (const [id, name] of userNameById.entries()) {
+        if (name === existingName) {
+          resolvedUserId = id;
+          break;
+        }
+      }
+    }
     setEditForm({
       stage: defect.stage ?? "",
       location: defect.location ?? "",
       description: defect.description ?? "",
       govtCode: defect.govtCode ?? "",
       severity: defect.severity,
-      assignedToName: defect.assignedTo?.name ?? "",
+      assignedToUserId: resolvedUserId,
+      assignedToName: existingName,
       dueDate: toDateInputValue(defect.dueDate),
     });
     setIsEditing(true);
@@ -1757,19 +1988,14 @@ function DefectDetailModal({
       return;
     }
 
-    const trimmedAssignedName = editForm.assignedToName.trim();
-    const existingAssignedName = defect.assignedTo?.name ?? "";
-    const existingAssignedUserId = getAssignedUserId(defect.assignedTo?.userId ?? null);
-
     const payload: IUpdateDefectDetailsInput = {
       stage: editForm.stage.trim(),
       location: editForm.location.trim(),
       description: editForm.description.trim(),
       govtCode: editForm.govtCode.trim(),
       severity: editForm.severity,
-      assignedToName: trimmedAssignedName,
-      assignedToUserId:
-        trimmedAssignedName === existingAssignedName ? existingAssignedUserId : undefined,
+      assignedToUserId: editForm.assignedToUserId || undefined,
+      assignedToName: editForm.assignedToName.trim(),
       dueDate: editForm.dueDate,
     };
 
@@ -1796,19 +2022,34 @@ function DefectDetailModal({
     }
   };
 
-  const handleUploadMedia = async (stage: DefectPhotoStage, e: ChangeEvent<HTMLInputElement>) => {
-    if (!defectId || !e.target.files || e.target.files.length === 0) return;
-    const files = Array.from(e.target.files);
-    e.target.value = "";
+  const handleUploadMediaFiles = async (stage: DefectPhotoStage, files: File[]) => {
+    if (!defectId || files.length === 0) return;
     if (files.length > MAX_UPLOAD_FILES) {
       toast.error(`You can upload up to ${MAX_UPLOAD_FILES} files at once`);
       return;
     }
+    setUploadingStage(stage);
     try {
       await updateMediaMutation.mutateAsync({ defectId, payload: { mediaStage: stage, files } });
       toast.success(`${stage === "before" ? "Before" : "After"} proof uploaded`);
     } catch (err: any) {
       toast.error(err.message || "Failed to upload proof");
+    } finally {
+      setUploadingStage(null);
+    }
+  };
+
+  const handleDeleteMedia = async (stage: DefectPhotoStage, key: string) => {
+    if (!defectId || !key) return;
+    setDeletingMediaKey(key);
+    try {
+      await deleteMediaMutation.mutateAsync({ defectId, payload: { mediaStage: stage, key } });
+      toast.success(`${stage === "before" ? "Before" : "After"} proof deleted`);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete proof");
+      throw err;
+    } finally {
+      setDeletingMediaKey(null);
     }
   };
 
@@ -1969,11 +2210,24 @@ function DefectDetailModal({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1">
-                    <Label required>Assigned to</Label>
-                    <Input
-                      value={editForm.assignedToName}
-                      onChange={(e) => setEditForm((f) => ({ ...f, assignedToName: e.target.value }))}
-                      placeholder="Responsible person"
+                    <SearchSelect
+                      label="Assigned to"
+                      required
+                      options={userOptions}
+                      value={editForm.assignedToUserId || null}
+                      onChange={(opt) => {
+                        const userId = String(opt.value);
+                        const name = userNameById.get(userId) ?? opt.label;
+                        setEditForm((f) => ({ ...f, assignedToUserId: userId, assignedToName: name }));
+                      }}
+                      onClear={() => setEditForm((f) => ({ ...f, assignedToUserId: "", assignedToName: "" }))}
+                      placeholder={
+                        isLoadingUsers
+                          ? "Loading users..."
+                          : editForm.assignedToName || "Select user"
+                      }
+                      disabled={isLoadingUsers}
+                      emptyMessage="No users found"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -2086,29 +2340,39 @@ function DefectDetailModal({
             {/* Media */}
             <div className="flex flex-col gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-medium text-muted">Before proof</Label>
-                  {canWrite && defect.isActive && (
-                    <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
-                      <Plus className="size-3" /> Add
-                      <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("before", e)} />
-                    </label>
-                  )}
-                </div>
-                <DefectMediaGroup title="Before" proofs={beforeProofs} />
+                <Label className="text-[11px] font-medium text-muted">Before proof</Label>
+                {canWrite && defect.isActive && (
+                  <DefectMediaDropzone
+                    stage="before"
+                    isUploading={updateMediaMutation.isPending && uploadingStage === "before"}
+                    onUploadFiles={handleUploadMediaFiles}
+                  />
+                )}
+                <DefectMediaGroup
+                  title="Before"
+                  proofs={beforeProofs}
+                  canDelete={canWrite && defect.isActive}
+                  deletingKey={deletingMediaKey}
+                  onDeleteProof={(key) => handleDeleteMedia("before", key)}
+                />
               </div>
 
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-medium text-muted">After proof</Label>
-                  {canWrite && defect.isActive && (
-                    <label className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline">
-                      <Plus className="size-3" /> Add
-                      <input type="file" multiple className="hidden" accept="image/*,video/*,.pdf" onChange={(e) => void handleUploadMedia("after", e)} />
-                    </label>
-                  )}
-                </div>
-                <DefectMediaGroup title="After" proofs={afterProofs} />
+                <Label className="text-[11px] font-medium text-muted">After proof</Label>
+                {canWrite && defect.isActive && (
+                  <DefectMediaDropzone
+                    stage="after"
+                    isUploading={updateMediaMutation.isPending && uploadingStage === "after"}
+                    onUploadFiles={handleUploadMediaFiles}
+                  />
+                )}
+                <DefectMediaGroup
+                  title="After"
+                  proofs={afterProofs}
+                  canDelete={canWrite && defect.isActive}
+                  deletingKey={deletingMediaKey}
+                  onDeleteProof={(key) => handleDeleteMedia("after", key)}
+                />
               </div>
             </div>
 
@@ -2146,7 +2410,8 @@ function DefectDetailModal({
 // =============================================================================
 
 export default function DefectMain() {
-  const { currentRole } = useAuthData();
+  const navigate = useNavigate();
+  const { currentRole, organizationId } = useAuthData();
   const canWrite = !!currentRole && WRITE_ROLES.includes(currentRole);
   const canDelete = !!currentRole && DELETE_ROLES.includes(currentRole);
 
@@ -2183,6 +2448,24 @@ export default function DefectMain() {
       value: p._id,
     }));
   }, [projectsData]);
+
+  const { data: rawUsers = [], isLoading: isLoadingUsers } = useGetAllUsersDropDown({
+    organizationId,
+  });
+  const usersList = useMemo(() => (Array.isArray(rawUsers) ? rawUsers : []), [rawUsers]);
+  const userOptions: SelectOption[] = useMemo(
+    () =>
+      usersList.map((u: UserData) => ({
+        label: u.role ? `${u.userName} (${u.role})` : u.userName,
+        value: u._id,
+      })),
+    [usersList]
+  );
+  const userNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    usersList.forEach((u: UserData) => map.set(u._id, u.userName));
+    return map;
+  }, [usersList]);
 
   useEffect(() => {
     if (!hasAutoSelectedRef.current && !selectedProject && projectOptions.length > 0) {
@@ -2355,15 +2638,25 @@ export default function DefectMain() {
         title="Defects"
         description="Raise, track, rectify, and verify site defects across this project."
         action={
-          canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              leftIcon={<Plus className="size-4" />}
-              onClick={() => setIsCreateOpen(true)}
+              variant="outline"
+              leftIcon={<BarChart3 className="size-4" />}
+              onClick={() => navigate("/layout/defects/analytics")}
             >
-              Raise Defect
+              Analytics
             </Button>
-          ) : undefined
+            {canWrite && (
+              <Button
+                type="button"
+                leftIcon={<Plus className="size-4" />}
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Raise Defect
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -2731,6 +3024,9 @@ export default function DefectMain() {
         defaultProjectId={projectId}
         projectOptions={projectOptions}
         isLoadingProjects={isLoadingProjects}
+        userOptions={userOptions}
+        userNameById={userNameById}
+        isLoadingUsers={isLoadingUsers}
         onCreated={(createdProjectId) => {
           const matched = projectOptions.find((opt) => String(opt.value) === createdProjectId) ?? null;
           if (matched) setSelectedProject(matched);
@@ -2742,6 +3038,9 @@ export default function DefectMain() {
         onClose={() => setSelectedDefectId(null)}
         projectId={projectId}
         projectOptions={projectOptions}
+        userOptions={userOptions}
+        userNameById={userNameById}
+        isLoadingUsers={isLoadingUsers}
         defectId={selectedDefectId ?? undefined}
         canWrite={canWrite}
         canDelete={canDelete}

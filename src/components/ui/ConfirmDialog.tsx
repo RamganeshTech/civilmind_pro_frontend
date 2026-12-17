@@ -74,7 +74,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[10050] flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-heading/50"
         aria-hidden="true"
