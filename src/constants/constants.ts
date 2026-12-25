@@ -70,7 +70,15 @@ export const baseManagementMenu: MenuItem[] = [
             { name: 'Analytics', path: '/layout/defects/analytics', icon: BarChart3 },
         ],
     },
-    { name: 'Expenses', path: '/layout/expenses', icon: Receipt },
+    {
+        name: 'Expenses',
+        path: '/layout/expenses',
+        icon: Receipt,
+        subMenu: [
+            { name: 'Expense Register', path: '/layout/expenses', icon: Receipt },
+            { name: 'Analytics', path: '/layout/expenses/analytics', icon: BarChart3 },
+        ],
+    },
     { name: 'Rate Masters', path: '/layout/rate-configuration', icon: Layers },
     { name: 'Labour Category', path: '/layout/labour-configuration', icon: HardHat },
     { name: 'BOQ', path: '/layout/boq', icon: HardHat },

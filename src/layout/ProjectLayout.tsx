@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Outlet, useParams } from 'react-router-dom';
 import Sidebar from '../components/shared/Sidebar';
 import MobileSidebar from '../components/shared/MobileSidebar';
@@ -33,7 +33,15 @@ export const ProjectLayout = () => {
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
           <div className="mx-auto w-full h-full">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="w-full h-full min-h-[240px] flex items-center justify-center">
+                  <div className="w-7 h-7 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

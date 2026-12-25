@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -721,7 +723,7 @@ function CreateExpenseModal({
                   <button
                     type="button"
                     onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="shrink-0 text-muted hover:text-danger"
+                    className="shrink-0 cursor-pointer text-muted hover:text-danger"
                   >
                     <X className="size-3.5" />
                   </button>
@@ -1002,7 +1004,7 @@ function ExpenseDetailModal({
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="text-xs text-muted hover:text-heading"
+                    className="cursor-pointer text-xs text-muted hover:text-heading"
                   >
                     Cancel
                   </button>
@@ -1203,6 +1205,7 @@ function ExpenseDetailModal({
 // =============================================================================
 
 export default function Expense() {
+  const navigate = useNavigate();
   const { currentRole } = useAuthData();
   const canWrite = !!currentRole && WRITE_ROLES.includes(currentRole);
 
@@ -1221,6 +1224,22 @@ export default function Expense() {
     id: string;
     projectId: string;
   } | null>(null);
+  const [softDeleteTarget, setSoftDeleteTarget] = useState<IExpense | null>(null);
+  const softDeleteMutation = useSoftDeleteExpense(softDeleteTarget?.projectId);
+
+  const handleSoftDeleteExpense = async () => {
+    if (!softDeleteTarget) return;
+    try {
+      await softDeleteMutation.mutateAsync(softDeleteTarget._id);
+      toast.success("Expense deactivated");
+      if (selectedExpense?.id === softDeleteTarget._id) {
+        setSelectedExpense(null);
+      }
+      setSoftDeleteTarget(null);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to deactivate expense");
+    }
+  };
 
   const { data: projectsData, isLoading: isLoadingProjects } = useGetProjectsDropdown();
   const { projectOptions, projectFilterOptions, projectNameById } = useMemo(() => {
@@ -1311,15 +1330,25 @@ export default function Expense() {
         title="Expenses"
         description="Log, track, edit, and verify expenses and payment proofs across projects."
         action={
-          canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              leftIcon={<Plus className="size-4" />}
-              onClick={() => setIsCreateOpen(true)}
+              variant="outline"
+              leftIcon={<BarChart3 className="size-4" />}
+              onClick={() => navigate("/layout/expenses/analytics")}
             >
-              Add Expense
+              Analytics
             </Button>
-          ) : undefined
+            {canWrite && (
+              <Button
+                type="button"
+                leftIcon={<Plus className="size-4" />}
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Add Expense
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -1441,7 +1470,7 @@ export default function Expense() {
                       setPage(1);
                     }}
                     className={cn(
-                      "relative shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors",
+                      "relative shrink-0 cursor-pointer whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors",
                       active ? "text-primary" : "text-muted hover:text-body"
                     )}
                   >
@@ -1476,6 +1505,7 @@ export default function Expense() {
                 <TableContainer ariaLabel="Expenses list" caption="List of organization and project expenses">
                   <THead>
                     <tr>
+                      <Th className="w-14">S.No</Th>
                       <Th>Expense No.</Th>
                       <Th>Project</Th>
                       <Th>Category</Th>
@@ -1484,25 +1514,26 @@ export default function Expense() {
                       <Th>Mode</Th>
                       <Th>Amount</Th>
                       <Th>Status</Th>
+                      <Th className="text-right">Actions</Th>
                     </tr>
                   </THead>
                   <TBody>
                     {isLoading ? (
                       Array.from({ length: 5 }).map((_, i) => (
                         <tr key={i}>
-                          <Td colSpan={8}>
+                          <Td colSpan={10}>
                             <Skeleton className="h-5 w-full" />
                           </Td>
                         </tr>
                       ))
                     ) : visibleExpenses.length === 0 ? (
                       <tr>
-                        <Td colSpan={8} className="text-center text-muted">
+                        <Td colSpan={10} className="text-center text-muted">
                           No expenses match the current filters.
                         </Td>
                       </tr>
                     ) : (
-                      visibleExpenses.map((exp: IExpense) => (
+                      visibleExpenses.map((exp: IExpense, idx: number) => (
                         <Tr
                           key={exp._id}
                           onClick={() =>
@@ -1510,6 +1541,7 @@ export default function Expense() {
                           }
                           ariaLabel={`View expense ${exp.expenseNo}`}
                         >
+                          <Td className="text-muted">{(page - 1) * PAGE_LIMIT + idx + 1}</Td>
                           <Td className="font-medium text-heading">{exp.expenseNo}</Td>
                           <Td className="max-w-[160px] truncate">
                             {projectNameById.get(exp.projectId) ?? "—"}
@@ -1521,6 +1553,28 @@ export default function Expense() {
                           <Td className="font-medium text-heading">{formatCurrency(exp.amount)}</Td>
                           <Td>
                             <StatusBadge status={exp.status} />
+                          </Td>
+                          <Td className="text-right">
+                            {canWrite ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                leftIcon={<Trash2 className="size-3.5" />}
+                                className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                                isLoading={
+                                  softDeleteMutation.isPending && softDeleteTarget?._id === exp._id
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSoftDeleteTarget(exp);
+                                }}
+                              >
+                                Soft Delete
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted">—</span>
+                            )}
                           </Td>
                         </Tr>
                       ))
@@ -1540,14 +1594,16 @@ export default function Expense() {
                     No expenses match the current filters.
                   </div>
                 ) : (
-                  visibleExpenses.map((exp: IExpense) => (
+                  visibleExpenses.map((exp: IExpense, idx: number) => (
                     <div
                       key={exp._id}
                       onClick={() => setSelectedExpense({ id: exp._id, projectId: exp.projectId })}
-                      className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 shadow-sm active:bg-surface-hover"
+                      className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 shadow-sm active:bg-surface-hover"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-heading">{exp.expenseNo}</span>
+                        <span className="text-sm font-medium text-heading">
+                          #{(page - 1) * PAGE_LIMIT + idx + 1} · {exp.expenseNo}
+                        </span>
                         <StatusBadge status={exp.status} />
                       </div>
                       <p className="truncate text-xs text-body">
@@ -1559,6 +1615,26 @@ export default function Expense() {
                         </span>
                         <span className="text-[11px] text-muted">{formatDate(exp.date)}</span>
                       </div>
+                      {canWrite && (
+                        <div className="mt-1 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Trash2 className="size-3.5" />}
+                            className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                            isLoading={
+                              softDeleteMutation.isPending && softDeleteTarget?._id === exp._id
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSoftDeleteTarget(exp);
+                            }}
+                          >
+                            Soft Delete
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1622,6 +1698,21 @@ export default function Expense() {
         projectOptions={projectOptions}
         projectNameById={projectNameById}
         canWrite={canWrite}
+      />
+
+      <ConfirmDialog
+        open={!!softDeleteTarget}
+        title="Deactivate expense?"
+        description={
+          softDeleteTarget
+            ? `${softDeleteTarget.expenseNo} will be deactivated (soft deleted) and hidden from active lists.`
+            : "This expense will be deactivated."
+        }
+        confirmText="Deactivate"
+        variant="danger"
+        loading={softDeleteMutation.isPending}
+        onConfirm={() => void handleSoftDeleteExpense()}
+        onCancel={() => setSoftDeleteTarget(null)}
       />
     </div>
   );
