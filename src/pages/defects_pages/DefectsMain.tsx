@@ -512,7 +512,7 @@
 //                             {files.map((f, i) => (
 //                                 <li key={`${f.name}-${i}`} className="flex items-center justify-between rounded-md border border-border px-2 py-1 text-xs text-body">
 //                                     <span className="truncate">{f.name}</span>
-//                                     <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 text-muted hover:text-danger">
+//                                     <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 cursor-pointer text-muted hover:text-danger">
 //                                         <X className="size-3.5" />
 //                                     </button>
 //                                 </li>
@@ -1858,7 +1858,7 @@ function CreateDefectModal({
               {files.map((f, i) => (
                 <li key={`${f.name}-${i}`} className="flex items-center justify-between rounded-md border border-border px-2 py-1 text-xs text-body">
                   <span className="truncate">{f.name}</span>
-                  <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 text-muted hover:text-danger">
+                  <button type="button" onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))} className="shrink-0 cursor-pointer text-muted hover:text-danger">
                     <X className="size-3.5" />
                   </button>
                 </li>
@@ -2150,7 +2150,7 @@ function DefectDetailModal({
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="text-xs text-muted hover:text-heading"
+                    className="cursor-pointer text-xs text-muted hover:text-heading"
                   >
                     Cancel
                   </button>
@@ -2434,6 +2434,7 @@ export default function DefectMain() {
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [activeActionId, setActiveActionId] = useState<string | null>(null);
+  const [softDeleteTarget, setSoftDeleteTarget] = useState<IDefect | null>(null);
   const [hardDeleteTarget, setHardDeleteTarget] = useState<IDefect | null>(null);
 
   const { data: projectsData, isLoading: isLoadingProjects } = useGetProjectsDropdown();
@@ -2493,6 +2494,7 @@ export default function DefectMain() {
     error: inactiveError,
   } = useGetInactiveDefects(projectId, showInactive);
 
+  const softDeleteMutation = useSoftDeleteDefect(projectId);
   const recoverMutation = useRecoverDefect(projectId);
   const hardDeleteMutation = useHardDeleteDefect(projectId);
 
@@ -2606,6 +2608,23 @@ export default function DefectMain() {
       toast.success("Defect recovered");
     } catch (err: any) {
       toast.error(err.message || "Failed to recover defect");
+    } finally {
+      setActiveActionId(null);
+    }
+  };
+
+  const handleSoftDeleteDefect = async () => {
+    if (!softDeleteTarget) return;
+    setActiveActionId(softDeleteTarget._id);
+    try {
+      await softDeleteMutation.mutateAsync(softDeleteTarget._id);
+      toast.success("Defect moved to recycle bin");
+      if (selectedDefectId === softDeleteTarget._id) {
+        setSelectedDefectId(null);
+      }
+      setSoftDeleteTarget(null);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to move defect to recycle bin");
     } finally {
       setActiveActionId(null);
     }
@@ -2799,7 +2818,7 @@ export default function DefectMain() {
                           aria-selected={active}
                           onClick={() => setStatusFilter(f.value)}
                           className={cn(
-                            "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors",
+                            "relative flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors",
                             active ? "text-primary" : "text-muted hover:text-body"
                           )}
                         >
@@ -2825,7 +2844,7 @@ export default function DefectMain() {
                   type="button"
                   onClick={() => setShowInactive((v) => !v)}
                   className={cn(
-                    "shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    "shrink-0 cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                     showInactive ? "border-primary bg-primary text-white" : "border-border text-muted hover:bg-surface-hover"
                   )}
                 >
@@ -2851,6 +2870,7 @@ export default function DefectMain() {
                 >
                   <THead>
                     <tr>
+                      <Th className="w-14">S.No</Th>
                       <Th>Defect No.</Th>
                       <Th>Stage</Th>
                       <Th>Location</Th>
@@ -2858,31 +2878,32 @@ export default function DefectMain() {
                       <Th>Status</Th>
                       <Th>Assigned to</Th>
                       <Th>Due date</Th>
-                      {showInactive && <Th className="text-right">Actions</Th>}
+                      <Th className="text-right">Actions</Th>
                     </tr>
                   </THead>
                   <TBody>
                     {isLoadingList ? (
                       Array.from({ length: 5 }).map((_, i) => (
                         <tr key={i}>
-                          <Td colSpan={showInactive ? 8 : 7}>
+                          <Td colSpan={9}>
                             <Skeleton className="h-5 w-full" />
                           </Td>
                         </tr>
                       ))
                     ) : defects.length === 0 ? (
                       <tr>
-                        <Td colSpan={showInactive ? 8 : 7} className="text-center text-muted">
+                        <Td colSpan={9} className="text-center text-muted">
                           {showInactive ? "Recycle bin is empty." : "No defects match the current filters."}
                         </Td>
                       </tr>
                     ) : (
-                      defects.map((d) => (
+                      defects.map((d, idx) => (
                         <Tr
                           key={d._id}
                           onClick={!showInactive ? () => setSelectedDefectId(d._id) : undefined}
                           ariaLabel={!showInactive ? `View defect ${d.defectNo}` : undefined}
                         >
+                          <Td className="text-muted">{idx + 1}</Td>
                           <Td className="font-medium text-heading">{d.defectNo}</Td>
                           <Td className="max-w-[140px] truncate">{d.stage ?? "—"}</Td>
                           <Td className="max-w-[180px] truncate">{d.location ?? "—"}</Td>
@@ -2896,8 +2917,8 @@ export default function DefectMain() {
                           <Td className={cn(isOverdue(d) ? "font-medium text-danger" : "text-body")}>
                             {formatDate(d.dueDate)}
                           </Td>
-                          {showInactive && (
-                            <Td className="text-right">
+                          <Td className="text-right">
+                            {showInactive ? (
                               <div className="inline-flex items-center justify-end gap-2">
                                 <Button
                                   type="button"
@@ -2932,8 +2953,25 @@ export default function DefectMain() {
                                   </Button>
                                 )}
                               </div>
-                            </Td>
-                          )}
+                            ) : canDelete ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                leftIcon={<Trash2 className="size-3.5" />}
+                                className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                                isLoading={softDeleteMutation.isPending && activeActionId === d._id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSoftDeleteTarget(d);
+                                }}
+                              >
+                                Soft Delete
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted">—</span>
+                            )}
+                          </Td>
                         </Tr>
                       ))
                     )}
@@ -2950,17 +2988,19 @@ export default function DefectMain() {
                     {showInactive ? "Recycle bin is empty." : "No defects match the current filters."}
                   </div>
                 ) : (
-                  defects.map((d) => (
+                  defects.map((d, idx) => (
                     <div
                       key={d._id}
                       onClick={() => !showInactive && setSelectedDefectId(d._id)}
                       className={cn(
                         "flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 shadow-sm",
-                        !showInactive && "active:bg-surface-hover"
+                        !showInactive && "cursor-pointer active:bg-surface-hover"
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-heading">{d.defectNo}</span>
+                        <span className="text-sm font-medium text-heading">
+                          #{idx + 1} · {d.defectNo}
+                        </span>
                         <StatusBadge status={d.status} />
                       </div>
                       <p className="truncate text-xs text-body">{d.location ?? "—"}</p>
@@ -2970,6 +3010,24 @@ export default function DefectMain() {
                           Due {formatDate(d.dueDate)}
                         </span>
                       </div>
+                      {!showInactive && canDelete && (
+                        <div className="mt-1 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            leftIcon={<Trash2 className="size-3.5" />}
+                            className="h-7 px-2 text-xs text-danger hover:bg-danger/10"
+                            isLoading={softDeleteMutation.isPending && activeActionId === d._id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSoftDeleteTarget(d);
+                            }}
+                          >
+                            Soft Delete
+                          </Button>
+                        </div>
+                      )}
                       {showInactive && (
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <Button
@@ -3044,6 +3102,21 @@ export default function DefectMain() {
         defectId={selectedDefectId ?? undefined}
         canWrite={canWrite}
         canDelete={canDelete}
+      />
+
+      <ConfirmDialog
+        open={!!softDeleteTarget}
+        title="Move defect to recycle bin?"
+        description={
+          softDeleteTarget
+            ? `${softDeleteTarget.defectNo} will be moved to the recycle bin. You can recover it or permanently delete it later.`
+            : "This defect will be moved to the recycle bin."
+        }
+        confirmText="Move to Recycle Bin"
+        variant="danger"
+        loading={softDeleteMutation.isPending}
+        onConfirm={() => void handleSoftDeleteDefect()}
+        onCancel={() => setSoftDeleteTarget(null)}
       />
 
       <ConfirmDialog

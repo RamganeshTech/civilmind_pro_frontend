@@ -1,8 +1,18 @@
+import { lazy } from "react";
 import type { RouteObject } from "react-router-dom";
-import { DesignsPage } from "../pages/DesignsPage";
-import { DesignEditorPage } from "../pages/DesignEditorPage";
-import { ExtensionsPage } from "../pages/ExtensionsPage";
-import { RuleWatchPage } from "../pages/RuleWatchPage";
+
+const DesignsPage = lazy(() =>
+  import("../pages/DesignsPage").then((m) => ({ default: m.DesignsPage }))
+);
+const DesignEditorPage = lazy(() =>
+  import("../pages/DesignEditorPage").then((m) => ({ default: m.DesignEditorPage }))
+);
+const ExtensionsPage = lazy(() =>
+  import("../pages/ExtensionsPage").then((m) => ({ default: m.ExtensionsPage }))
+);
+const RuleWatchPage = lazy(() =>
+  import("../pages/RuleWatchPage").then((m) => ({ default: m.RuleWatchPage }))
+);
 
 /**
  * Add as children of the organisation route (":organizationId"), next to the studio routes, and add a menu item
