@@ -13,48 +13,32 @@ const ForgotPassword = lazy(() => import('./pages/login_pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/login_pages/ResetPassword'))
 const ProjectMain = lazy(() => import('./pages/projects/ProjectMain'))
 const RegisterOrganization = lazy(() => import('./pages/organization/RegisterOrganization'))
-const OrganizationSettings = lazy(() =>
-  import('./pages/organization/OrganizationSettings').then((m) => ({ default: m.OrganizationSettings }))
-)
+const OrganizationSettings = lazy(() => import('./pages/organization/OrganizationSettings'))
 const RateConfigurationMaterialMain = lazy(
   () => import('./pages/materialRate_pages/materialRateCategory/RateConfigurationMaterialMain')
 )
-const RateConfigurationItemsMain = lazy(() =>
-  import('./pages/materialRate_pages/materialRateItems_pages/RateConfigurationItemsMain').then((m) => ({
-    default: m.RateConfigurationItemsMain,
-  }))
+const RateConfigurationItemsMain = lazy(
+  () => import('./pages/materialRate_pages/materialRateItems_pages/RateConfigurationItemsMain')
 )
-const RateConfigBackupMaterialCategoryMain = lazy(() =>
-  import('./pages/materialRate_pages/materialRateCategory/backup/RateConfigBackupMaterialCategoryMain').then((m) => ({
-    default: m.RateConfigBackupMaterialCategoryMain,
-  }))
+const RateConfigBackupMaterialCategoryMain = lazy(
+  () => import('./pages/materialRate_pages/materialRateCategory/backup/RateConfigBackupMaterialCategoryMain')
 )
-const RateConfigBackupItemsMain = lazy(() =>
-  import('./pages/materialRate_pages/materialRateItems_pages/backups/RateConfigBackupItemsMain').then((m) => ({
-    default: m.RateConfigBackupItemsMain,
-  }))
+const RateConfigBackupItemsMain = lazy(
+  () => import('./pages/materialRate_pages/materialRateItems_pages/backups/RateConfigBackupItemsMain')
 )
 const LabourCategoryMain = lazy(
   () => import('./pages/labourRate_pages/labourCategory_pages/LabourCategoryMain')
 )
-const LabourItemBackupMain = lazy(() =>
-  import('./pages/labourRate_pages/labourItem_pages/backup/LabourItemBackupMain').then((m) => ({
-    default: m.LabourItemBackupMain,
-  }))
+const LabourItemBackupMain = lazy(
+  () => import('./pages/labourRate_pages/labourItem_pages/backup/LabourItemBackupMain')
 )
-const LabourItemMain = lazy(() =>
-  import('./pages/labourRate_pages/labourItem_pages/LabourItemMain').then((m) => ({
-    default: m.LabourItemMain,
-  }))
+const LabourItemMain = lazy(
+  () => import('./pages/labourRate_pages/labourItem_pages/LabourItemMain')
 )
-const LabourCategoryBackupMain = lazy(() =>
-  import('./pages/labourRate_pages/labourCategory_pages/backup/LabourCategoryBackupMain').then((m) => ({
-    default: m.LabourCategoryBackupMain,
-  }))
+const LabourCategoryBackupMain = lazy(
+  () => import('./pages/labourRate_pages/labourCategory_pages/backup/LabourCategoryBackupMain')
 )
-const BoqMain = lazy(() =>
-  import('./pages/boq_pages/BoqMain').then((m) => ({ default: m.BoqMain }))
-)
+const BoqMain = lazy(() => import('./pages/boq_pages/BoqMain'))
 const BoqSingle = lazy(() => import('./pages/boq_pages/BoqSingle'))
 const ProjectClassification = lazy(() => import('./pages/projectClassification_pages/ProjectClassification'))
 const Evidence = lazy(() => import('./pages/evidence_pages/Evidence'))

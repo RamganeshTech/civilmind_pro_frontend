@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'; // Adjust path
 import { toast } from '../../components/ui/toast/Toast'; // Adjust path
 import { useGetSingleOrganization, useUpdateOrganization } from '../../api_service/organization_api/organizationapi';
 
-export const OrganizationSettings = () => {
+const OrganizationSettings = () => {
   const { organizationId, currentRole } = useAuthData();
 
   const { data: orgData, isLoading, isError } = useGetSingleOrganization(organizationId || undefined);
@@ -216,3 +216,5 @@ export const OrganizationSettings = () => {
     </div>
   );
 };
+
+export default OrganizationSettings;

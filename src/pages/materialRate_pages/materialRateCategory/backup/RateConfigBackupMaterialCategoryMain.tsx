@@ -19,7 +19,7 @@ import { Input } from '../../../../components/ui/Input';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 
-export const RateConfigBackupMaterialCategoryMain: React.FC = () => {
+const RateConfigBackupMaterialCategoryMain: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionInProgressId, setActionInProgressId] = useState<string | null>(null);
@@ -213,3 +213,5 @@ export const RateConfigBackupMaterialCategoryMain: React.FC = () => {
     </div>
   );
 };
+
+export default RateConfigBackupMaterialCategoryMain;

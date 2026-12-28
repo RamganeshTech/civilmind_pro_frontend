@@ -36,7 +36,7 @@ export interface LabourItem {
 const SKILL_LEVELS: ISkillLevel[] = ["Unskilled", "Semi-Skilled", "Skilled", "Highly Skilled", "Supervisor"];
 const STATUSES: ILabourItemStatus[] = ["Active", "Inactive", "Discontinued"];
 
-export const LabourItemMain: React.FC = () => {
+const LabourItemMain: React.FC = () => {
     const { categoryId } = useParams<{ categoryId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
@@ -571,3 +571,5 @@ export const LabourItemMain: React.FC = () => {
         </div>
     );
 };
+
+export default LabourItemMain;

@@ -60,7 +60,7 @@ function getStatusBadge(status: string) {
   }
 }
 
-export const BoqMain: React.FC = () => {
+const BoqMain: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -358,3 +358,5 @@ export const BoqMain: React.FC = () => {
     </div>
   );
 };
+
+export default BoqMain;
