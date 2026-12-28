@@ -323,7 +323,7 @@ import {
 } from '../../../../api_service/material_api/materialItemApi';
 import { toast } from '../../../../components/ui/toast/Toast';
 
-export const RateConfigBackupItemsMain: React.FC = () => {
+const RateConfigBackupItemsMain: React.FC = () => {
   const navigate = useNavigate();
   const { categoryId } = useParams<{ categoryId?: string }>();
 
@@ -703,3 +703,5 @@ export const RateConfigBackupItemsMain: React.FC = () => {
     </div>
   );
 };
+
+export default RateConfigBackupItemsMain;

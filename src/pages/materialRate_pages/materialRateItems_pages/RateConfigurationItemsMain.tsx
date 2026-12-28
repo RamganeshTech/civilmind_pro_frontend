@@ -29,7 +29,7 @@ const UNITS: IMaterialUnit[] = [
 
 const STATUSES: IMaterialItemStatus[] = ["Active", "Inactive", "Discontinued"];
 
-export const RateConfigurationItemsMain: React.FC = () => {
+const RateConfigurationItemsMain: React.FC = () => {
     const { categoryId } = useParams<{ categoryId: string }>();
     const navigate = useNavigate();
 
@@ -524,3 +524,5 @@ export const RateConfigurationItemsMain: React.FC = () => {
         </div>
     );
 };
+
+export default RateConfigurationItemsMain;
